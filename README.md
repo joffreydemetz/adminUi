@@ -52,6 +52,35 @@ the screens where six back offices would otherwise grow six copies of the same
 file. It is opt-in: nothing else in the package touches HTTP, and the extra
 dependencies are `suggest`ed rather than required.
 
+## Upgrading to 2.3.0
+
+**Security (S1)**: the tasks that change data no longer answer a GET. `publish`,
+`unpublish` and `trash` read the selection (`id=1,2,3`) from the POST body,
+`file/delete`, `file/protect` and `file/unprotect` read `fileName` from it, and
+`changeorder` dropped its query-string fallback. The site's CSRF middleware
+then vets every one of them. In the site, together with the package update:
+
+```php
+// config/routes.admin.php
+$group->post('/' . $component . '/publish', [$controller, 'publish']);
+$group->post('/' . $component . '/unpublish', [$controller, 'unpublish']);
+$group->post('/' . $component . '/trash', [$controller, 'trash']);
+$group->post('/json/' . $component . '/changeorder', [$controller, 'changeorder']);
+$group->post('/json/' . $component . '/resetFilters', [$controller, 'resetFilters']);
+$mm->post('/folder/delete', [MediasController::class, 'folderDelete']);
+$mm->post('/file/delete', [MediasController::class, 'fileDelete']);
+$mm->post('/file/protect', [MediasController::class, 'fileProtect']);
+$mm->post('/file/unprotect', [MediasController::class, 'fileUnprotect']);
+```
+
+- A row trash trigger built by the site gets `->addDataAttr('method', 'post')`
+  (the toolbar buttons the trait builds carry it already; a toolbar copied into
+  a site needs it on its publish / unpublish / trash buttons).
+- The admin bundle is rebuilt from the callisto-installer JS that posts what
+  carries `data-method="post"`, and the media tasks when the init envelope gave
+  a token. A GET that still reaches a task changes nothing.
+- `idsFromQuery()` is `@deprecated` (no task reads it); `idsFromBody()` replaces it.
+
 ## Upgrading to 2.1.0
 
 Nothing breaks; one seam is added. The shared screens are now named through
@@ -202,7 +231,9 @@ bundle read.
 
 ### The JS contract, which must not drift
 
-`jizy.admin.js` rewrites the toolbar hrefs with `?id=1,2,3`, posts the
+`jizy.admin.js` rewrites the toolbar hrefs with `?id=1,2,3`, and POSTs that
+selection (`id` + `_csrf`) for a button marked `data-method="post"` — publish,
+unpublish and trash, and the row trash links. It posts the
 filterbar to `json/{component}/setFilters/`, expects `{success:true}` back from
 `changeorder`, and reads the list view data off `ordervalid`, `orderDir`,
 `listHeaders`, `items`, `pagination` and `filterbar.filterActive`. The trait
@@ -261,7 +292,9 @@ so a site that moves its admin overrides both hooks — and likewise
 `json/mediamanager/file/{infos,rename,move,delete,protect,unprotect}`,
 `json/medias/selector`, plus `medias` and `medias/download`. The `create`,
 `rename` and `move` folder/file paths answer a GET with the dialog and a POST
-with the operation.
+with the operation. `folder/delete` and `file/{delete,protect,unprotect}` are
+POST only (`fileName` in the body; the folder is the session's); `init`, `fs`,
+`file/infos`, the selector and the download are the GETs.
 
 ### The picker
 
@@ -299,6 +332,7 @@ composer test
 
 ## Changelog
 
+- **2.3.0** — **Security (S1)**: publish, unpublish, trash and the media folder / file delete, protect and unprotect take their input from the POST body, so the site's CSRF check covers them and a followed link changes nothing; `changeorder` dropped its GET fallback. The trait's toolbar buttons carry `data-method="post"`; `idsFromBody()` added, `idsFromQuery()` deprecated. Sites flip the routes and rebuild the admin bundle — see *Upgrading to 2.3.0*.
 - **2.2.2** — **Security (D34)**: media downloads are sandboxed (`Content-Security-Policy: sandbox`) and SVG, HTML, XML and text files go out as attachments, so none can run script in the admin origin. The envelope translates jdz/mediamanager 3.0's `filesystem.errors` (a missing library root is a message, no longer a 500); a failed upload spool no longer leaves its temporary file behind. Tested against jdz/mediamanager 3.0.
 - **2.2.1** — The deprecated `Controller\AdminControllerTrait` / `MediasControllerTrait` names are kept through 2.x, removed in 3.0.0 (their docblocks still said 2.1.0). No API change.
 - **2.2.0** — Docblock wording only; no API change.

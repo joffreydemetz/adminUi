@@ -54,7 +54,10 @@ use Psr\Http\Message\ServerRequestInterface;
  *
  * ## The JS contract, which must not drift
  *
- * `jizy.admin.js` rewrites the toolbar hrefs with `?id=1,2,3`, posts the
+ * `jizy.admin.js` rewrites the toolbar hrefs with `?id=1,2,3` and, for a
+ * button marked `data-method="post"` (publish / unpublish / trash), POSTs that
+ * selection as `id` with the `_csrf` token — the tasks read the body only, so a
+ * followed link changes nothing. It posts the
  * filterbar to `json/{component}/setFilters/`, expects `{success:true}` off
  * changeorder, and reads the list vData keys `ordervalid / orderDir /
  * listHeaders / items / pagination / filterbar.filterActive`. A failed save is
@@ -185,7 +188,7 @@ trait AdminControllerTrait
 
   public function trash(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
   {
-    $ids = $this->idsFromQuery($request);
+    $ids = $this->idsFromBody($request);
     if ($ids) {
       $this->service()->delete($ids);
       $this->adminFlash($this->adminText(\count($ids) > 1 ? 'deletedMany' : 'deleted'));
@@ -206,10 +209,10 @@ trait AdminControllerTrait
     return $this->jsonSetPublished($request, $response, 0);
   }
 
-  /** POST /admin/json/{c}/changeorder/ (GET kept for pre-POST bundles) — {success:true} for admin.js. */
+  /** POST /admin/json/{c}/changeorder/ — {success:true} for admin.js. */
   public function changeorder(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
   {
-    $q = \array_merge($request->getQueryParams(), (array) $request->getParsedBody());
+    $q = (array) $request->getParsedBody();
     $id = (int) ($q['id'] ?? 0);
     $newValue = (int) ($q['newValue'] ?? 0);
     if ($id > 0 && $newValue > 0) {
@@ -291,13 +294,15 @@ trait AdminControllerTrait
       ->setHref($base . '/publish/')
       ->setTip($this->adminText('publish'))
       ->addDataAttr('selection', $this->adminText('selectionRequired'))
-      ->addDataAttr('confirm', $this->adminText('confirmPublish'));
+      ->addDataAttr('confirm', $this->adminText('confirmPublish'))
+      ->addDataAttr('method', 'post');
 
     $toolbar->getToolbarButton('unpublish', 'selection', 'ban-circle')
       ->setHref($base . '/unpublish/')
       ->setTip($this->adminText('unpublish'))
       ->addDataAttr('selection', $this->adminText('selectionRequired'))
-      ->addDataAttr('confirm', $this->adminText('confirmUnpublish'));
+      ->addDataAttr('confirm', $this->adminText('confirmUnpublish'))
+      ->addDataAttr('method', 'post');
 
     $toolbar->getToolbarButton('beforeTrash', 'divider');
 
@@ -305,7 +310,8 @@ trait AdminControllerTrait
       ->setHref($base . '/trash/')
       ->setTip($this->adminText('trash'))
       ->addDataAttr('selection', $this->adminText('selectionRequired'))
-      ->addDataAttr('confirm', $this->adminText('confirmTrash'));
+      ->addDataAttr('confirm', $this->adminText('confirmTrash'))
+      ->addDataAttr('method', 'post');
 
     return $toolbar;
   }
@@ -514,7 +520,7 @@ trait AdminControllerTrait
 
   protected function togglePublished(ServerRequestInterface $request, ResponseInterface $response, int $to, string $message): ResponseInterface
   {
-    $ids = $this->idsFromQuery($request);
+    $ids = $this->idsFromBody($request);
     if ($ids) {
       $this->service()->setPublished($ids, $to);
       $this->adminFlash($message);
@@ -526,7 +532,7 @@ trait AdminControllerTrait
   /**
    * What publish()/unpublish() do, answered as JSON so the row can repaint
    * itself instead of the list reloading. `id` rides the POST body (csv
-   * accepted, like the GET tasks); CsrfMiddleware has already vetted it.
+   * accepted, like the toolbar tasks); CsrfMiddleware has already vetted it.
    */
   private function jsonSetPublished(ServerRequestInterface $request, ResponseInterface $response, int $to): ResponseInterface
   {
@@ -546,7 +552,22 @@ trait AdminControllerTrait
     ]);
   }
 
-  /** The toolbar selection links carry ?id=1,2,3 (admin.js rewrites hrefs). */
+  /**
+   * The selection publish / unpublish / trash act on: `id=1,2,3` in the POST
+   * body (jizy.admin.js posts the toolbar selection and the row trash link).
+   */
+  protected function idsFromBody(ServerRequestInterface $request): array
+  {
+    $raw = ((array) $request->getParsedBody())['id'] ?? '';
+
+    return \is_string($raw) ? \array_values(\array_filter(\array_map('intval', \explode(',', $raw)))) : [];
+  }
+
+  /**
+   * The ids of a `?id=1,2,3` query string. No task reads it since 2.3.0.
+   *
+   * @deprecated since 2.3.0, removed in 3.0.0: the tasks read idsFromBody()
+   */
   protected function idsFromQuery(ServerRequestInterface $request): array
   {
     $raw = (string) ($request->getQueryParams()['id'] ?? '');

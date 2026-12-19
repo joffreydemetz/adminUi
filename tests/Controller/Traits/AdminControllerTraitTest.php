@@ -247,7 +247,7 @@ class AdminControllerTraitTest extends TestCase
 
   public function testPublishTakesTheCsvSelection(): void
   {
-    $response = $this->controller->publish($this->get(['id' => '1,3']), new Response());
+    $response = $this->controller->publish($this->post(['id' => '1,3']), new Response());
 
     $this->assertSame(302, $response->getStatusCode());
     $this->assertSame([[1, 3], 1], $this->service->lastPublished);
@@ -256,7 +256,7 @@ class AdminControllerTraitTest extends TestCase
 
   public function testUnpublishTakesTheCsvSelection(): void
   {
-    $this->controller->unpublish($this->get(['id' => '2']), new Response());
+    $this->controller->unpublish($this->post(['id' => '2']), new Response());
 
     $this->assertSame([[2], 0], $this->service->lastPublished);
     $this->assertSame([['Sélection dépubliée.', 'success']], $this->controller->flashes);
@@ -264,7 +264,7 @@ class AdminControllerTraitTest extends TestCase
 
   public function testAnEmptySelectionTouchesNothing(): void
   {
-    $this->controller->publish($this->get(), new Response());
+    $this->controller->publish($this->post([]), new Response());
 
     $this->assertNull($this->service->lastPublished);
     $this->assertSame([], $this->controller->flashes);
@@ -272,14 +272,43 @@ class AdminControllerTraitTest extends TestCase
 
   public function testTrashSingularAndPlural(): void
   {
-    $this->controller->trash($this->get(['id' => '1']), new Response());
+    $this->controller->trash($this->post(['id' => '1']), new Response());
     $this->assertSame([1], $this->service->lastDeleted);
     $this->assertSame([['Élément supprimé.', 'success']], $this->controller->flashes);
 
     $this->controller->flashes = [];
-    $this->controller->trash($this->get(['id' => '2,3']), new Response());
+    $this->controller->trash($this->post(['id' => '2,3']), new Response());
     $this->assertSame([2, 3], $this->service->lastDeleted);
     $this->assertSame([['Éléments supprimés.', 'success']], $this->controller->flashes);
+  }
+
+  public function testASelectionInTheQueryStringChangesNothing(): void
+  {
+    // 2.3.0: the selection rides the POST body (CsrfMiddleware vets it); a
+    // link followed with ?id= must not publish or delete anything
+    $this->controller->publish($this->get(['id' => '1,3']), new Response());
+    $this->controller->unpublish($this->get(['id' => '2']), new Response());
+    $response = $this->controller->trash($this->get(['id' => '1']), new Response());
+
+    $this->assertSame(302, $response->getStatusCode());
+    $this->assertNull($this->service->lastPublished);
+    $this->assertNull($this->service->lastDeleted);
+    $this->assertSame([], $this->controller->flashes);
+  }
+
+  public function testTheSelectionButtonsAskForAPost(): void
+  {
+    $this->controller->list($this->get(), new Response());
+
+    $methods = [];
+    foreach ($this->controller->lastVData['toolbar']['buttons'] as $button) {
+      $task = $button['attrs']['data-task'] ?? '';
+      if (\in_array($task, ['publish', 'unpublish', 'trash'], true)) {
+        $methods[$task] = $button['attrs']['data-method'] ?? null;
+      }
+    }
+
+    $this->assertSame(['publish' => 'post', 'unpublish' => 'post', 'trash' => 'post'], $methods);
   }
 
   // --------------------------------------------------------------- json --
@@ -313,18 +342,22 @@ class AdminControllerTraitTest extends TestCase
 
   public function testChangeorderAnswersTheSuccessAdminJsWaitsFor(): void
   {
-    $get = $this->json($this->controller->changeorder($this->get(['id' => '2', 'newValue' => '1']), new Response()));
-    $this->assertSame(['success' => true], $get);
-    $this->assertSame([2, 1], $this->service->lastMoved);
-
     $post = $this->json($this->controller->changeorder($this->post(['id' => '3', 'newValue' => '2']), new Response()));
     $this->assertSame(['success' => true], $post);
     $this->assertSame([3, 2], $this->service->lastMoved);
   }
 
+  public function testChangeorderIgnoresTheQueryString(): void
+  {
+    // 2.3.0: the pre-POST bundles are gone, so is the GET fallback
+    $this->controller->changeorder($this->get(['id' => '2', 'newValue' => '1']), new Response());
+
+    $this->assertNull($this->service->lastMoved);
+  }
+
   public function testChangeorderIgnoresAnIncompleteMove(): void
   {
-    $this->controller->changeorder($this->get(['id' => '2']), new Response());
+    $this->controller->changeorder($this->post(['id' => '2']), new Response());
 
     $this->assertNull($this->service->lastMoved);
   }

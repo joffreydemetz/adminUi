@@ -151,7 +151,7 @@ class MediasControllerTraitTest extends TestCase
     $this->assertTrue($moved['success']);
     $this->assertSame('photos/esquisses', $moved['mm']['folder']);
 
-    $deleted = $this->json($this->controller->folderDelete($this->get(), new Response()));
+    $deleted = $this->json($this->controller->folderDelete($this->post([]), new Response()));
     $this->assertTrue($deleted['success']);
     $this->assertSame('photos', $deleted['parent']);
     $this->assertDirectoryDoesNotExist($this->root . '/photos/esquisses');
@@ -178,7 +178,7 @@ class MediasControllerTraitTest extends TestCase
 
     $this->assertSame(
       'MEDIAMANAGER_ERROR_FOLDER_NOT_EMPTY',
-      $this->json($this->controller->folderDelete($this->get(), new Response()))['error'],
+      $this->json($this->controller->folderDelete($this->post([]), new Response()))['error'],
     );
   }
 
@@ -203,7 +203,7 @@ class MediasControllerTraitTest extends TestCase
     $this->assertTrue($renamed['success']);
     $this->assertFileExists($this->root . '/photos/autre-photo.gif');
 
-    $deleted = $this->json($this->controller->fileDelete($this->get(['fileName' => 'autre-photo.gif']), new Response()));
+    $deleted = $this->json($this->controller->fileDelete($this->post(['fileName' => 'autre-photo.gif']), new Response()));
     $this->assertTrue($deleted['success']);
     $this->assertFileDoesNotExist($this->root . '/photos/autre-photo.gif');
   }
@@ -245,13 +245,24 @@ class MediasControllerTraitTest extends TestCase
     ];
   }
 
+  public function testAFileNameInTheQueryStringDeletesNothing(): void
+  {
+    // 2.3.0: delete / protect / unprotect take fileName from the POST body
+    $this->controller->loadFs($this->get(['folder' => 'photos']), new Response());
+
+    $data = $this->json($this->controller->fileDelete($this->get(['fileName' => 'une-photo.gif']), new Response()));
+
+    $this->assertArrayHasKey('error', $data);
+    $this->assertFileExists($this->root . '/photos/une-photo.gif');
+  }
+
   public function testAFileNameWithADirectoryPartIsRefused(): void
   {
     $this->controller->loadFs($this->get(['folder' => 'photos']), new Response());
 
     $this->assertSame(
       'MEDIAMANAGER_ERROR_INVALID_PATH',
-      $this->json($this->controller->fileDelete($this->get(['fileName' => '../une-photo.gif']), new Response()))['error'],
+      $this->json($this->controller->fileDelete($this->post(['fileName' => '../une-photo.gif']), new Response()))['error'],
     );
     $this->assertFileExists($this->root . '/photos/une-photo.gif');
   }
@@ -626,7 +637,7 @@ class MediasControllerTraitTest extends TestCase
       'moving no file' => ['task' => 'fileMove', 'folder' => 'photos', 'query' => [], 'posted' => ['m' => ['newFolder' => 'systeme']], 'error' => 'MEDIAMANAGER_ERROR_NO_FILE_SPECIFIED'],
       'the rename dialog with no file' => ['task' => 'fileRenameForm', 'folder' => 'photos', 'query' => [], 'posted' => [], 'error' => 'MEDIAMANAGER_ERROR_NO_FILE_SPECIFIED'],
       'details of an unknown file' => ['task' => 'fileInfos', 'folder' => 'photos', 'query' => ['fileName' => 'absente.gif'], 'posted' => [], 'error' => 'MEDIAMANAGER_ERROR_SOURCE_FILE_NOT_FOUND'],
-      'deleting an unknown file' => ['task' => 'fileDelete', 'folder' => 'photos', 'query' => ['fileName' => 'absente.gif'], 'posted' => [], 'error' => 'MEDIAMANAGER_ERROR_SOURCE_FILE_NOT_FOUND'],
+      'deleting an unknown file' => ['task' => 'fileDelete', 'folder' => 'photos', 'query' => [], 'posted' => ['fileName' => 'absente.gif'], 'error' => 'MEDIAMANAGER_ERROR_SOURCE_FILE_NOT_FOUND'],
     ];
   }
 
@@ -643,7 +654,7 @@ class MediasControllerTraitTest extends TestCase
 
     $this->assertSame(
       ['error' => 'MEDIAMANAGER_ERROR_PROTECT_DISABLED'],
-      $this->json($controller->{$task}($this->get(['fileName' => 'une-photo.gif']), new Response())),
+      $this->json($controller->{$task}($this->post(['fileName' => 'une-photo.gif']), new Response())),
     );
     $this->assertFileDoesNotExist($this->protectPath() . '/photos/une-photo.gif');
   }
@@ -671,7 +682,7 @@ class MediasControllerTraitTest extends TestCase
     \file_put_contents($this->protectPath() . '/photos/une-photo.gif', $pristine);
     \file_put_contents($this->root . '/photos/une-photo.gif', 'stamped');
 
-    $data = $this->json($controller->fileUnprotect($this->get(['fileName' => 'une-photo.gif']), new Response()));
+    $data = $this->json($controller->fileUnprotect($this->post(['fileName' => 'une-photo.gif']), new Response()));
 
     $this->assertSame(['success' => true, 'message' => 'MEDIAMANAGER_SUCCESS_UNPROTECT'], $data);
     $this->assertSame($pristine, \file_get_contents($this->root . '/photos/une-photo.gif'));
@@ -685,7 +696,7 @@ class MediasControllerTraitTest extends TestCase
 
     $this->assertSame(
       ['error' => $error],
-      $this->json($controller->fileUnprotect($this->get(['fileName' => $fileName]), new Response())),
+      $this->json($controller->fileUnprotect($this->post(['fileName' => $fileName]), new Response())),
     );
   }
 
@@ -704,8 +715,8 @@ class MediasControllerTraitTest extends TestCase
   {
     $controller = $this->watermarkingController();
 
-    $first = $this->json($controller->fileProtect($this->get(['fileName' => 'une-photo.gif']), new Response()));
-    $second = $this->json($controller->fileProtect($this->get(['fileName' => 'une-photo.gif']), new Response()));
+    $first = $this->json($controller->fileProtect($this->post(['fileName' => 'une-photo.gif']), new Response()));
+    $second = $this->json($controller->fileProtect($this->post(['fileName' => 'une-photo.gif']), new Response()));
 
     $this->assertSame(['success' => true, 'updateWatermark' => false, 'message' => 'MEDIAMANAGER_SUCCESS_PROTECT'], $first);
     $this->assertSame(['success' => true, 'updateWatermark' => true, 'message' => 'MEDIAMANAGER_SUCCESS_PROTECT'], $second);
@@ -718,7 +729,7 @@ class MediasControllerTraitTest extends TestCase
 
     $this->assertSame(
       ['error' => 'MEDIAMANAGER_ERROR_NOT_AN_IMAGE'],
-      $this->json($controller->fileProtect($this->get(['fileName' => 'notes.txt']), new Response())),
+      $this->json($controller->fileProtect($this->post(['fileName' => 'notes.txt']), new Response())),
     );
   }
 

@@ -396,7 +396,7 @@ trait MediasControllerTrait
     return $this->mediaSucceed($response, $result);
   }
 
-  /** GET json/mediamanager/folder/delete */
+  /** POST json/mediamanager/folder/delete (the folder is the session's) */
   public function folderDelete(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
   {
     $result = $this->mediaManager()->deleteFolder($this->mediaGet('folder'));
@@ -557,10 +557,10 @@ trait MediasControllerTrait
     return $this->mediaSucceed($response, $result);
   }
 
-  /** GET json/mediamanager/file/delete?fileName= */
+  /** POST json/mediamanager/file/delete, fileName in the body */
   public function fileDelete(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
   {
-    $fileName = (string)($request->getQueryParams()['fileName'] ?? '');
+    $fileName = $this->mediaPostedFileName($request);
 
     $result = $this->mediaManager()->deleteFile($this->mediaGet('folder'), $fileName);
 
@@ -573,14 +573,14 @@ trait MediasControllerTrait
     return $this->mediaSucceed($response, $result);
   }
 
-  /** GET json/mediamanager/file/protect?fileName= */
+  /** POST json/mediamanager/file/protect, fileName in the body */
   public function fileProtect(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
   {
     if (null !== ($refusal = $this->mediaGuardProtect($response))) {
       return $refusal;
     }
 
-    $fileName = (string)($request->getQueryParams()['fileName'] ?? '');
+    $fileName = $this->mediaPostedFileName($request);
 
     $result = $this->mediaManager()->protectImage($this->mediaGet('folder'), $fileName);
 
@@ -595,14 +595,14 @@ trait MediasControllerTrait
     ]);
   }
 
-  /** GET json/mediamanager/file/unprotect?fileName= */
+  /** POST json/mediamanager/file/unprotect, fileName in the body */
   public function fileUnprotect(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
   {
     if (null !== ($refusal = $this->mediaGuardProtect($response))) {
       return $refusal;
     }
 
-    $fileName = (string)($request->getQueryParams()['fileName'] ?? '');
+    $fileName = $this->mediaPostedFileName($request);
 
     $result = $this->mediaManager()->unprotectImage($this->mediaGet('folder'), $fileName);
 
@@ -906,6 +906,14 @@ trait MediasControllerTrait
     $body = (array)$request->getParsedBody();
 
     return (array)($body['m'] ?? []);
+  }
+
+  /** The `fileName` delete / protect / unprotect read from the POST body. */
+  protected function mediaPostedFileName(ServerRequestInterface $request): string
+  {
+    $value = ((array)$request->getParsedBody())['fileName'] ?? '';
+
+    return \is_string($value) ? $value : '';
   }
 
   /** Emit a failed operation — `JiZy.onAjaxResponse` surfaces `error`. */
