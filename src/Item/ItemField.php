@@ -26,7 +26,8 @@ class ItemField extends Element
   private bool $emptyHidden = false;
 
   /**
-   * Supported field types
+   * The field types the item views know. The type is a free string, added as
+   * a CSS class by the constructor.
    */
   public const TYPE_TEXT = 'text';
   public const TYPE_BOOL = 'bool';
@@ -41,6 +42,13 @@ class ItemField extends Element
   public const TYPE_NUMBER = 'number';
   public const TYPE_STRING = 'string';
 
+  /**
+   * The type and the name are added as CSS classes here, once: setType()
+   * changes the type in the data, not the class.
+   *
+   * @param string $type  one of the TYPE_* constants
+   * @param mixed  $value handed to the view as is
+   */
   public function __construct(string $name, string $type, string $label, mixed $value = null)
   {
     $this->name = $name;
@@ -52,55 +60,89 @@ class ItemField extends Element
     $this->addStyle($name);
   }
 
+  /**
+   * The value, handed to the view as is.
+   */
   public function setValue(mixed $value): static
   {
     $this->value = $value;
     return $this;
   }
 
+  /**
+   * The value as given.
+   */
   public function getValue(): mixed
   {
     return $this->value;
   }
 
+  /**
+   * The text shown before the value.
+   */
   public function setLabel(string $label): static
   {
     $this->label = $label;
     return $this;
   }
 
+  /**
+   * The text shown before the value.
+   */
   public function getLabel(): string
   {
     return $this->label;
   }
 
+  /**
+   * The type in the data; the CSS class the constructor added stays.
+   */
   public function setType(string $type): static
   {
     $this->type = $type;
     return $this;
   }
 
+  /**
+   * The type in the data.
+   */
   public function getType(): string
   {
     return $this->type;
   }
 
+  /**
+   * The template name, `item.field`.
+   */
   public function getRenderer(): string
   {
     return $this->renderer;
   }
 
+  /**
+   * Have toData() add `hidden`, true when the value is empty: null, a blank
+   * string or an empty array (false and 0 are shown).
+   */
   public function withEmptyHidden(bool $emptyHidden = true): static
   {
     $this->emptyHidden = $emptyHidden;
     return $this;
   }
 
+  /**
+   * Whether withEmptyHidden() is on.
+   */
   public function isEmptyHidden(): bool
   {
     return $this->emptyHidden;
   }
 
+  /**
+   * {@inheritDoc}
+   *
+   * Adds `name`, `type`, `label` and `value`, and `hidden` when
+   * withEmptyHidden() is on.
+   */
   public function toData(): array
   {
     $data = parent::toData();
@@ -126,7 +168,8 @@ class ItemField extends Element
       return true;
     }
     
-    if (is_string($this->value) && trim($this->value) === '') {
+    // the explicit list: PHP 8.6 adds \f to what trim() strips by default
+    if (is_string($this->value) && trim($this->value, " \n\r\t\v\0\f") === '') {
       return true;
     }
     
@@ -134,11 +177,7 @@ class ItemField extends Element
       return true;
     }
     
-    // For boolean fields, never hide (as per the requirement in jdz-adminui.md)
-    if ($this->type === self::TYPE_BOOL) {
-      return false;
-    }
-    
+    // anything else is shown, a boolean false included
     return false;
   }
 }

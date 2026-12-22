@@ -23,6 +23,7 @@ namespace JDZ\AdminUi\Contract;
 final class ListState
 {
   /**
+   * @param int                 $limit   rows per page; 0 for all of them (the limit select's "Tous")
    * @param array<string,mixed> $filters the extra filterbar selects, by field name
    */
   public function __construct(
@@ -34,8 +35,10 @@ final class ListState
   ) {}
 
   /**
-   * From the App\Admin\Filters state : search / orderBy / limit are the known
-   * keys, everything else the site allow-listed is an extra filter.
+   * From the session filter state (AdminControllerTrait::adminFilterState()):
+   * search / orderBy / limit are the known keys, everything else the site
+   * allow-listed is an extra filter. A limit that is not a number gives 0, so
+   * all rows.
    *
    * @param array<string,mixed> $state
    */

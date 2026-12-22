@@ -152,7 +152,7 @@ class MediasFileDownloadTest extends TestCase
     $response = $this->download('photos', $fileName);
 
     $this->assertSame(200, $response->getStatusCode());
-    $this->assertSame($type, $response->getHeaderLine('Content-Type'));
+    $this->assertContains($response->getHeaderLine('Content-Type'), \explode('|', $type));
     $this->assertSame('attachment; filename="' . $fileName . '"', $response->getHeaderLine('Content-Disposition'));
     $this->assertSame('sandbox', $response->getHeaderLine('Content-Security-Policy'));
     $this->assertSame($bytes, $this->body($response));
@@ -163,7 +163,8 @@ class MediasFileDownloadTest extends TestCase
     return [
       'an svg with a script' => ['dessin.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>', 'image/svg+xml'],
       'an html page' => ['page.html', '<!DOCTYPE html><html><body><script>alert(1)</script></body></html>', 'text/html'],
-      'an xhtml page read as xml' => ['page.xhtml', "<?xml version=\"1.0\"?>\n<html xmlns=\"http://www.w3.org/1999/xhtml\"><body><script>alert(1)</script></body></html>", 'text/xml'],
+      // fileinfo reads XHTML as text/xml up to PHP 8.5, as application/xhtml+xml from 8.6
+      'an xhtml page' => ['page.xhtml', "<?xml version=\"1.0\"?>\n<html xmlns=\"http://www.w3.org/1999/xhtml\"><body><script>alert(1)</script></body></html>", 'text/xml|application/xhtml+xml'],
       'a script read as text' => ['outil.js', 'alert(document.cookie);', 'text/plain'],
       'plain text' => ['notes.txt', 'des notes', 'text/plain'],
     ];

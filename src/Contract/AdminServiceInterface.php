@@ -31,6 +31,7 @@ interface AdminServiceInterface
   /** @return array<object> the rows of one list window */
   public function list(ListState $state): array;
 
+  /** The row to edit, null when there is none. */
   public function find(int $id): ?object;
 
   /**
@@ -41,11 +42,23 @@ interface AdminServiceInterface
    */
   public function save(array $input, ?int $id): SaveResult;
 
-  /** @param array<int> $ids */
+  /**
+   * Publish ($published = 1) or unpublish (0) the selected rows.
+   *
+   * @param array<int> $ids
+   */
   public function setPublished(array $ids, int $published): void;
 
-  /** @param array<int> $ids */
+  /**
+   * Delete the selected rows.
+   *
+   * @param array<int> $ids
+   */
   public function delete(array $ids): void;
 
+  /**
+   * Give one row a new ordering value, the place it was dragged to; both are
+   * above 0 (changeorder() skips the call otherwise).
+   */
   public function moveOrdering(int $id, int $newValue): void;
 }

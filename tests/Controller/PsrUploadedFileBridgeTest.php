@@ -165,6 +165,38 @@ class PsrUploadedFileBridgeTest extends TestCase
     $this->assertSame(['RuntimeException', 'Could not create a temporary file for the upload'], \json_decode($out, true));
   }
 
+  public function testDiscardDeletesTheSpooledCopy(): void
+  {
+    $file = $this->bridge(new UploadedFile((new StreamFactory())->createStream('GIF89a'), 'paysage.gif', 'image/gif', 6, \UPLOAD_ERR_OK));
+
+    $this->assertFileExists($file->getPathname());
+
+    PsrUploadedFileBridge::discard($file);
+
+    $this->assertFileDoesNotExist($file->getPathname());
+
+    // twice is harmless
+    PsrUploadedFileBridge::discard($file);
+  }
+
+  public function testDiscardLeavesALocalUploadAlone(): void
+  {
+    $path = $this->file(\base64_decode(self::GIF));
+
+    PsrUploadedFileBridge::discard(PsrUploadedFileBridge::toHttpFoundation(new UploadedFile($path, 'paysage.gif', 'image/gif', 42, \UPLOAD_ERR_OK)));
+
+    $this->assertFileExists($path);
+  }
+
+  public function testDiscardIgnoresAFileTheBridgeNeverHandedOver(): void
+  {
+    $path = $this->file('x');
+
+    PsrUploadedFileBridge::discard(new HttpFoundationFile($path, 'a.gif', 'image/gif', \UPLOAD_ERR_OK, true));
+
+    $this->assertFileExists($path);
+  }
+
   private function file(string $contents): string
   {
     $path = $this->dir . '/upload-' . \count(\glob($this->dir . '/*') ?: []) . '.tmp';

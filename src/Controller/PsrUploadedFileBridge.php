@@ -23,9 +23,10 @@ use Symfony\Component\HttpFoundation\File\UploadedFile;
  * Two deliberate choices :
  *
  * - the mime handed over is the one **detected from the bytes**, not the one
- *   the browser declared. The uploader validates on it, and a declared mime is
- *   attacker-controlled ; a `.php` payload announcing `image/png` must not walk
- *   through the extension whitelist.
+ *   the browser declared, which is attacker-controlled ; a `.php` payload
+ *   announcing `image/png` must not walk through the extension whitelist. The
+ *   declared mime is used only when the bytes give nothing (see detectMime()).
+ *   jdz/mediamanager 3.1's uploader also reads the mime off the bytes itself.
  * - `test` mode is turned on whenever the temporary file is not a genuine PHP
  *   upload (a spooled stream, a test harness), because `UploadedFile::move()`
  *   otherwise insists on `move_uploaded_file()` and would refuse the file.
@@ -34,7 +35,14 @@ use Symfony\Component\HttpFoundation\File\UploadedFile;
  */
 final class PsrUploadedFileBridge
 {
+  /** @var \WeakMap<UploadedFile, string>|null the temporary copy behind each spooled file handed over */
+  private static ?\WeakMap $spools = null;
+
   /**
+   * The HttpFoundation file the library's upload() takes. A stream with no
+   * file behind it is spooled to a temporary file first; discard() deletes
+   * that copy once the library is done.
+   *
    * @throws \RuntimeException when the upload cannot be materialized on disk
    */
   public static function toHttpFoundation(UploadedFileInterface $file): UploadedFile
@@ -50,13 +58,41 @@ final class PsrUploadedFileBridge
     // and neither is anything produced by a test harness.
     $test = true === $spooled || false === @\is_uploaded_file($path);
 
-    return new UploadedFile(
+    $handed = new UploadedFile(
       $path,
       (string)($file->getClientFilename() ?? 'file'),
       self::detectMime($path, $file),
       $file->getError(),
       $test,
     );
+
+    if (true === $spooled) {
+      self::$spools ??= new \WeakMap();
+      self::$spools[$handed] = $path;
+    }
+
+    return $handed;
+  }
+
+  /**
+   * Delete the temporary copy toHttpFoundation() spooled for this file, once
+   * the library is done with it: a moved file is gone already, a refused one
+   * would otherwise stay in the temporary directory. A file PHP uploaded
+   * itself is left to PHP.
+   */
+  public static function discard(UploadedFile $file): void
+  {
+    $path = self::$spools[$file] ?? null;
+
+    if (null === $path) {
+      return;
+    }
+
+    unset(self::$spools[$file]);
+
+    if (\is_file($path)) {
+      @\unlink($path);
+    }
   }
 
   /**
@@ -119,7 +155,8 @@ final class PsrUploadedFileBridge
   }
 
   /**
-   * Content-sniffed mime, with the declared one as a last resort.
+   * Content-sniffed mime, with the declared one as a last resort: when
+   * fileinfo gives nothing or `application/octet-stream`.
    */
   private static function detectMime(string $path, UploadedFileInterface $file): ?string
   {

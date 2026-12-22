@@ -4,9 +4,7 @@
     "description": "Framework-agnostic admin UI rendering (list, columns, triggers, toolbar) and shared admin controller traits",
     "keywords": [
         "JDZ",
-        "utilities",
         "html",
-        "twig",
         "admin",
         "ui"
     ],
@@ -22,21 +20,22 @@
     ],
     "require": {
         "php": ">=8.2",
-        "jdz/htmlrenderer": "^1.0",
-        "jdz/data": "^2.0",
-        "jdz/form": "^1.1",
+        "jdz/htmlrenderer": "^1.0.5",
+        "jdz/data": "^2.0.1",
+        "jdz/form": "^1.3",
         "jdz/ui": "^1.0",
         "psr/http-message": "^1.1 || ^2.0"
     },
     "require-dev": {
         "phpunit/phpunit": "^11.0",
-        "jdz/mediamanager": "^3.0",
-        "symfony/http-foundation": "^7.4",
+        "jdz/mediamanager": "^3.1",
+        "symfony/http-foundation": "^7.4.27",
         "slim/psr7": "^1.6"
     },
     "suggest": {
-        "jdz/mediamanager": "Required by JDZ\\AdminUi\\Controller\\MediasControllerTrait — the media library engine it drives",
-        "symfony/http-foundation": "Required by JDZ\\AdminUi\\Controller\\MediasControllerTrait — the uploaded-file type jdz/mediamanager speaks"
+        "jdz/mediamanager": "Required by JDZ\\AdminUi\\Controller\\MediasControllerTrait — the media library engine it drives (^3.1: it refuses a NUL byte in a path, which PHP 8.6 file functions throw on)",
+        "symfony/http-foundation": "Required by JDZ\\AdminUi\\Controller\\MediasControllerTrait — the uploaded-file type jdz/mediamanager speaks (^7.4.27, past its security advisories)",
+        "ext-fileinfo": "Used by JDZ\\AdminUi\\Controller\\PsrUploadedFileBridge to read an upload's mime from its bytes rather than trust the browser's"
     },
     "autoload": {
         "psr-4": {

@@ -25,28 +25,45 @@ class ItemSection extends Element
   
   private string $title = '';
 
+  /**
+   * @param string $title the heading shown above the fields; '' for none
+   */
   public function __construct(string $name, string $title = '')
   {
     $this->name = $name;
     $this->title = $title;
   }
 
+  /**
+   * The heading shown above the fields.
+   */
   public function setTitle(string $title): static
   {
     $this->title = $title;
     return $this;
   }
 
+  /**
+   * The heading, '' when none.
+   */
   public function getTitle(): string
   {
     return $this->title;
   }
 
+  /**
+   * The template name, `item.section`.
+   */
   public function getRenderer(): string
   {
     return $this->renderer;
   }
 
+  /**
+   * {@inheritDoc}
+   *
+   * Adds `title` and `fields`, the data of every field in position order.
+   */
   public function toData(): array
   {
     $data = parent::toData();
@@ -58,7 +75,9 @@ class ItemSection extends Element
   }
 
   /**
-   * Add a field to this section
+   * Add a field to this section. Throws when a field of that name exists.
+   *
+   * @param string $type one of the ItemField::TYPE_* the views know
    */
   public function addField(string $name, string $type, string $label, mixed $value = null): ItemField
   {
@@ -68,7 +87,7 @@ class ItemSection extends Element
   }
 
   /**
-   * Get a field by name
+   * Get a field by name. Throws when there is none.
    */
   public function getField(string $name): ItemField
   {

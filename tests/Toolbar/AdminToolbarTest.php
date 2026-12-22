@@ -173,4 +173,15 @@ class AdminToolbarTest extends TestCase
 
     $toolbar->addButton('save');
   }
-}
+
+  public function testToDataCanBeCalledTwice(): void
+  {
+    $toolbar = new AdminToolbar('toolbar');
+    $toolbar->getToolbarButton('beforeAdd', 'divider');
+    $toolbar->getToolbarButton('add');
+    $toolbar->getToolbarButton('beforeTrash', 'divider');
+    $toolbar->getToolbarButton('trash');
+    $toolbar->getToolbarButton('afterTrash', 'divider');
+
+    $this->assertSame($toolbar->toData(), $toolbar->toData());
+  }}

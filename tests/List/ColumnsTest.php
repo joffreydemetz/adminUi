@@ -115,4 +115,12 @@ class ColumnsTest extends TestCase
       'hidden' => true,
     ], $column->toData());
   }
-}
+
+  public function testToDataCanBeCalledTwice(): void
+  {
+    $columns = new Columns('things');
+    $columns->createColumn('published', 'boolean', 'Publié');
+    $columns->createColumn('price', 'number', 'Prix');
+
+    $this->assertSame($columns->toData(), $columns->toData());
+  }}

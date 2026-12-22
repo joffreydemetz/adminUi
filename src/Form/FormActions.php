@@ -13,23 +13,34 @@ use JDZ\AdminUi\Toolbar\AdminToolbar;
 use JDZ\AdminUi\Toolbar\ToolbarButton;
 
 /**
- * FormActions provides preset toolbar buttons for standard form actions.
- * Replaces the imperative button building in AdminModelItemTrait::onItemToolbar().
+ * FormActions provides preset toolbar buttons for standard form actions:
+ * save, apply, a divider and cancel / close, added to the AdminToolbar given.
+ * The tips are translation keys the caller translates.
+ *
+ * Its hrefs are hardcoded under `/admin`, whatever the site's prefix.
  * 
+ * @deprecated since 2.4.0, removed in 3.0.0: AdminControllerTrait builds the item toolbar itself (buildItemToolbar())
+ *
  * @author Joffrey Demetz <joffrey.demetz@gmail.com>
  */
 class FormActions
 {
   private AdminToolbar $toolbar;
 
+  /**
+   * The toolbar every create*() adds its buttons to.
+   */
   public function __construct(AdminToolbar $toolbar)
   {
     $this->toolbar = $toolbar;
   }
 
   /**
-   * Create standard form actions: save, apply, divider, cancel/close
-   * This matches the behavior from AdminModelItemTrait::onItemToolbar()
+   * Create standard form actions: save, apply, divider, cancel/close.
+   * With $isUpdate the cancel button stays `cancel`; without, its type and
+   * data-task become `close`.
+   *
+   * @return array<string,\JDZ\AdminUi\Toolbar\ToolbarButton> keyed save, apply, divider, cancel
    */
   public function createStandardActions(string $component, bool $isUpdate = false): array
   {
@@ -37,15 +48,15 @@ class FormActions
     
     // Save button
     $saveButton = $this->toolbar->getToolbarButton('save', null, 'ok-circle');
-    $saveButton->setTip('SAVE_AND_CLOSE'); // Translation will be handled by caller
-    $saveButton->setHref("/admin/{$component}/save"); // URL will be built by caller
+    $saveButton->setTip('SAVE_AND_CLOSE'); // a translation key: the caller translates it
+    $saveButton->setHref("/admin/{$component}/save"); // hardcoded under /admin
     $saveButton->addStyle('btn-lg');
     $buttons['save'] = $saveButton;
     
     // Apply button
     $applyButton = $this->toolbar->getToolbarButton('apply', null, 'disk-saved');
-    $applyButton->setTip('SAVE'); // Translation will be handled by caller
-    $applyButton->setHref("/admin/{$component}/apply"); // URL will be built by caller
+    $applyButton->setTip('SAVE'); // a translation key: the caller translates it
+    $applyButton->setHref("/admin/{$component}/apply"); // hardcoded under /admin
     $applyButton->addStyle('btn-lg');
     $buttons['apply'] = $applyButton;
     
@@ -55,14 +66,14 @@ class FormActions
     
     // Cancel/Close button
     $cancelButton = $this->toolbar->getToolbarButton('cancel', null, 'remove-circle');
-    $cancelButton->setHref("/admin/{$component}/cancel"); // URL will be built by caller
+    $cancelButton->setHref("/admin/{$component}/cancel"); // hardcoded under /admin
     $cancelButton->addStyle('btn-lg');
     
     if ($isUpdate) {
-      $cancelButton->setTip('CANCEL'); // Translation will be handled by caller
+      $cancelButton->setTip('CANCEL'); // a translation key: the caller translates it
     } else {
       $cancelButton->setType('close')
-        ->setTip('CLOSE') // Translation will be handled by caller
+        ->setTip('CLOSE') // a translation key: the caller translates it
         ->addDataAttr('task', 'close');
     }
     $buttons['cancel'] = $cancelButton;
@@ -71,7 +82,9 @@ class FormActions
   }
 
   /**
-   * Create a save-only action set
+   * Create the save button
+   *
+   * @param string $icon an icon name painted through IconPrefix
    */
   public function createSaveAction(string $component, string $tip = 'SAVE_AND_CLOSE', string $icon = 'ok-circle'): ToolbarButton
   {
@@ -85,6 +98,8 @@ class FormActions
 
   /**
    * Create a save and apply action set
+   *
+   * @return array<string,\JDZ\AdminUi\Toolbar\ToolbarButton> keyed save, apply
    */
   public function createSaveAndApplyActions(string $component): array
   {
@@ -96,6 +111,8 @@ class FormActions
 
   /**
    * Create an apply-only action
+   *
+   * @param string $icon an icon name painted through IconPrefix
    */
   public function createApplyAction(string $component, string $tip = 'SAVE', string $icon = 'disk-saved'): ToolbarButton
   {
@@ -108,7 +125,8 @@ class FormActions
   }
 
   /**
-   * Create a cancel action (adapts based on context)
+   * Create a cancel action: with $isUpdate it stays `cancel`, tipped
+   * $cancelTip; without, its type and data-task become `close`, tipped $closeTip.
    */
   public function createCancelAction(string $component, bool $isUpdate = false, string $cancelTip = 'CANCEL', string $closeTip = 'CLOSE'): ToolbarButton
   {

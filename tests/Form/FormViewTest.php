@@ -109,4 +109,26 @@ class FormViewTest extends TestCase
         $this->assertEquals('active', $states['general']);
         $this->assertEquals('active', $states['seo']);
     }
-}
+
+    /** The form is serialised once per toData(), not once per panel pass. */
+    public function testToDataReadsTheFormOnce(): void
+    {
+        $form = $this->createMock(FormInterface::class);
+        $form->expects($this->once())->method('toData')->willReturn([
+            'attrs' => ['name' => 'mock'],
+            'fields' => [],
+            'fieldsets' => [['name' => 'general', 'label' => 'General']],
+        ]);
+
+        $data = (new FormView('x'))->setForm($form)->toData();
+
+        $this->assertSame('active', $data['panels'][0]['state']);
+    }
+
+    public function testAViewWithoutAFormSaysSo(): void
+    {
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('FormView::setForm() must be called before toData()');
+
+        (new FormView('x'))->toData();
+    }}

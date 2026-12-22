@@ -11,12 +11,21 @@ namespace JDZ\AdminUi\ValueObject;
 
 /**
  * Filterbar represents the filter bar configuration for list views.
- * Replaces the ad-hoc stdClass $filterbar currently used in AdminModelListTrait::list().
+ * AdminControllerTrait::buildFilterbar() reads it out of a FiltersForm and hands
+ * toArray(), plus `filterActive`, to the list view as `filterbar`.
  * 
  * @author Joffrey Demetz <joffrey.demetz@gmail.com>
  */
 class Filterbar
 {
+  /**
+   * @param array      $attrs     the form's attributes (action, class)
+   * @param array      $hidden    the data of the fields outside the fieldsets (component, listUrl, _csrf)
+   * @param array|null $searchbox the search field's data, null when there is none
+   * @param array|null $limit     the limit select's data
+   * @param array|null $orderby   the orderBy field's data
+   * @param array      $filters   the data of each extra select
+   */
   public function __construct(
     public array $attrs = [],
     public array $hidden = [],
@@ -27,7 +36,8 @@ class Filterbar
   ) {}
 
   /**
-   * Create a Filterbar from form data array
+   * Create a Filterbar from form data array: a FiltersForm's toData(). Its
+   * `orderby` stays null, as a FiltersForm has no orderBy field.
    */
   public static function fromFormData(array $formToData): static
   {
@@ -50,6 +60,8 @@ class Filterbar
 
   /**
    * Create a Filterbar from the current framework format
+   *
+   * @deprecated since 2.4.0, removed in 3.0.0: build the bar with fromFormData() from a FiltersForm
    */
   public static function fromLegacyArray(array $legacyData): static
   {
@@ -79,7 +91,7 @@ class Filterbar
   }
 
   /**
-   * Set the attributes
+   * A copy with these attributes
    */
   public function withAttrs(array $attrs): static
   {
@@ -89,7 +101,7 @@ class Filterbar
   }
 
   /**
-   * Set the hidden fields
+   * A copy with these hidden fields
    */
   public function withHidden(array $hidden): static
   {
@@ -99,7 +111,7 @@ class Filterbar
   }
 
   /**
-   * Set the searchbox
+   * A copy with this searchbox
    */
   public function withSearchbox(?array $searchbox): static
   {
@@ -109,7 +121,7 @@ class Filterbar
   }
 
   /**
-   * Set the limit field
+   * A copy with this limit field
    */
   public function withLimit(?array $limit): static
   {
@@ -119,7 +131,7 @@ class Filterbar
   }
 
   /**
-   * Set the orderby field
+   * A copy with this orderby field
    */
   public function withOrderBy(?array $orderby): static
   {
@@ -129,7 +141,7 @@ class Filterbar
   }
 
   /**
-   * Set the filters
+   * A copy with these filters
    */
   public function withFilters(array $filters): static
   {
@@ -139,7 +151,7 @@ class Filterbar
   }
 
   /**
-   * Add a filter
+   * A copy with one more filter
    */
   public function withAddedFilter(array $filter): static
   {

@@ -28,22 +28,27 @@ use Psr\Http\Message\UploadedFileInterface;
  * the request, drives the manager, translates the keys that come back and
  * shapes exactly the JSON the bundled JS already expects.
  *
- * A consuming controller is a handful of lines — the per-site part is the
- * media configuration and the thumbnailer, nothing else :
+ * A consuming controller is standalone (it does not extend the entity admin)
+ * and answers the nine abstract `media*` hooks below — the library, its
+ * wording, the rendering, the CSRF token, the session state and the
+ * thumbnails — nothing else :
  *
  * ```php
- * final class MediasController extends AdminController
+ * final class MediasController
  * {
  *   use JDZ\AdminUi\Controller\Traits\MediasControllerTrait;
  *
  *   protected function mediaConfig(): MediaConfig { … }
+ *   // mediaTranslate(), mediaRenderFragment(), mediaRenderPage(), mediaCsrfToken(),
+ *   // mediaStateLoad(), mediaStateSave(), mediaThumbUrl(), mediaSelectorImage()
  * }
  * ```
  *
  * ## The JS contract, which must not drift
  *
- * `mediamanager.js` calls `JiZy.makeUrl('mediamanager/<task>')` — a GET under
- * `/admin/json/` — and reloads its whole screen from one envelope :
+ * `mediamanager.js` calls `JiZy.makeUrl('mediamanager/<task>')` — a GET, or a
+ * POST for the tasks that change something, under `<mediaBaseUrl()>/json/` —
+ * and reloads its whole screen from one envelope :
  * `{ mm, filesystem, breadcrumbs, stats, folders, dz }`. Modal dialogs arrive
  * as server-rendered HTML in `content`. The `imageSelector` field plugin in
  * `jizy.admin.js` calls `medias/selector` for the picker. Everything below
@@ -58,6 +63,9 @@ trait MediasControllerTrait
 
   /** How a figure may be anchored — the front CSS's `pull-*` classes. */
   public const MEDIA_ALIGNMENTS = ['left', 'right'];
+
+  /** What trim() strips by default, spelled out: PHP 8.6 adds \f to the default list. */
+  private const MEDIA_TRIM = " \n\r\t\v\0\f";
 
   private ?MediaManager $mediaManagerInstance = null;
   private ?array $mediaStateCache = null;
@@ -82,6 +90,7 @@ trait MediasControllerTrait
   /** @return array{folder?: string, display?: string, only?: string, file?: string} */
   abstract protected function mediaStateLoad(): array;
 
+  /** Store the folder / display / only / file state mediaStateLoad() gives back. */
   abstract protected function mediaStateSave(array $state): void;
 
   /**
@@ -110,12 +119,17 @@ trait MediasControllerTrait
     return '/admin';
   }
 
-  /** Base path of the JSON tasks — the prefix `JiZy.makeUrl()` builds. */
+  /**
+   * The URL of one JSON task (`folder/create` →
+   * `<mediaBaseUrl()>/json/mediamanager/folder/create`), the path
+   * `JiZy.makeUrl()` builds.
+   */
   protected function mediaTaskUrl(string $task): string
   {
     return $this->mediaBaseUrl() . '/json/mediamanager/' . \trim($task, '/');
   }
 
+  /** The download URL of a file of the session's folder (fileDownload() reads the folder there). */
   protected function mediaDownloadUrl(string $fileName): string
   {
     return $this->mediaBaseUrl() . '/medias/download?fileName=' . \rawurlencode($fileName);
@@ -144,21 +158,25 @@ trait MediasControllerTrait
     return 'views/admin/medias/' . $name . '.tmpl';
   }
 
+  /** Width in pixels of the browser's thumbnails, handed to mediaThumbUrl(). */
   protected function mediaThumbWidth(): int
   {
     return 150;
   }
 
+  /** Width in pixels of the picker's thumbnails, handed to mediaSelectorImage(). */
   protected function mediaSelectorThumbWidth(): int
   {
     return 200;
   }
 
+  /** The toolbar title. */
   protected function mediaTitle(): string
   {
     return $this->mediaTranslate('MEDIAS');
   }
 
+  /** A file date as the details pane shows it (d/m/Y H:i), '' when unknown. */
   protected function mediaFormatDate(?int $timestamp): string
   {
     return null === $timestamp ? '' : \date('d/m/Y H:i', $timestamp);
@@ -263,12 +281,12 @@ trait MediasControllerTrait
 
     // An empty folder means the root, so presence decides, not truthiness.
     if (null !== ($folder = $query['folder'] ?? null)) {
-      $this->mediaSet('folder', $this->mediaManager()->decodePath((string)$folder));
+      $this->mediaSet('folder', $this->mediaManager()->decodePath($this->mediaString($folder)));
     }
 
     foreach (['display', 'only'] as $key) {
       if (null !== ($value = $query[$key] ?? null)) {
-        $this->mediaSet($key, (string)$value);
+        $this->mediaSet($key, $this->mediaString($value));
       }
     }
 
@@ -301,10 +319,10 @@ trait MediasControllerTrait
     $data = $this->mediaPosted($request);
 
     $parent = \array_key_exists('parent', $data)
-      ? $this->mediaManager()->decodePath((string)$data['parent'])
+      ? $this->mediaManager()->decodePath($this->mediaString($data['parent']))
       : $this->mediaGet('folder');
 
-    $name = (string)($data['folderName'] ?? '');
+    $name = $this->mediaString($data['folderName'] ?? '');
 
     $result = $this->mediaManager()->createFolder($parent, $name);
 
@@ -313,7 +331,7 @@ trait MediasControllerTrait
     }
 
     return $this->mediaSucceed($response, $result, [
-      'folder' => \trim(('' === $parent ? '' : $parent . '/') . \trim($name), '/'),
+      'folder' => \trim(('' === $parent ? '' : $parent . '/') . \trim($name, self::MEDIA_TRIM), '/'),
     ]);
   }
 
@@ -345,7 +363,7 @@ trait MediasControllerTrait
   {
     $data = $this->mediaPosted($request);
 
-    $result = $this->mediaManager()->renameFolder($this->mediaGet('folder'), (string)($data['newName'] ?? ''));
+    $result = $this->mediaManager()->renameFolder($this->mediaGet('folder'), $this->mediaString($data['newName'] ?? ''));
 
     if (false === $result->isSuccess()) {
       return $this->mediaFail($response, $result);
@@ -385,7 +403,7 @@ trait MediasControllerTrait
   {
     $data = $this->mediaPosted($request);
 
-    $result = $this->mediaManager()->moveFolder($this->mediaGet('folder'), (string)($data['newFolder'] ?? ''));
+    $result = $this->mediaManager()->moveFolder($this->mediaGet('folder'), $this->mediaString($data['newFolder'] ?? ''));
 
     if (false === $result->isSuccess()) {
       return $this->mediaFail($response, $result);
@@ -417,7 +435,7 @@ trait MediasControllerTrait
   /** GET json/mediamanager/file/infos?fileName= */
   public function fileInfos(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
   {
-    $fileName = (string)($request->getQueryParams()['fileName'] ?? '');
+    $fileName = $this->mediaString($request->getQueryParams()['fileName'] ?? '');
 
     $this->mediaSet('file', '');
 
@@ -503,7 +521,7 @@ trait MediasControllerTrait
     $result = $this->mediaManager()->renameFile(
       $this->mediaGet('folder'),
       $this->mediaGet('file'),
-      (string)($data['newName'] ?? ''),
+      $this->mediaString($data['newName'] ?? ''),
     );
 
     if (false === $result->isSuccess()) {
@@ -544,8 +562,8 @@ trait MediasControllerTrait
 
     $result = $this->mediaManager()->moveFile(
       $this->mediaGet('folder'),
-      (string)($data['fileName'] ?? ''),
-      (string)($data['newFolder'] ?? ''),
+      $this->mediaString($data['fileName'] ?? ''),
+      $this->mediaString($data['newFolder'] ?? ''),
     );
 
     if (false === $result->isSuccess()) {
@@ -620,7 +638,7 @@ trait MediasControllerTrait
   public function fileDownload(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
   {
     $folder = $this->mediaGet('folder');
-    $fileName = (string)($request->getQueryParams()['fileName'] ?? '');
+    $fileName = $this->mediaString($request->getQueryParams()['fileName'] ?? '');
 
     $fullpath = $this->mediaManager()->resolveDownloadPath($folder, $fileName);
 
@@ -670,7 +688,7 @@ trait MediasControllerTrait
    */
   protected function mediaServedAsAttachment(string $mime): bool
   {
-    $mime = \strtolower(\trim(\explode(';', $mime, 2)[0]));
+    $mime = \strtolower(\trim(\explode(';', $mime, 2)[0], self::MEDIA_TRIM));
 
     return 'image/svg+xml' === $mime
       || \str_starts_with($mime, 'text/')
@@ -689,14 +707,20 @@ trait MediasControllerTrait
     $posted = (array)$request->getParsedBody();
 
     $force = 1 === (int)($posted['force'] ?? 0);
-    $folder = (string)($posted['folder'] ?? '');
+    $folder = $this->mediaString($posted['folder'] ?? '');
 
     $data = ['force' => $force, 'folder' => $folder, 'status' => 403];
 
     $file = $request->getUploadedFiles()['fileUploadName'] ?? null;
 
-    if (false === $file instanceof UploadedFileInterface || \UPLOAD_ERR_OK !== $file->getError()) {
+    if (false === $file instanceof UploadedFileInterface || \UPLOAD_ERR_NO_FILE === $file->getError()) {
       $data['error'] = $this->mediaTranslate('MEDIAMANAGER_ERROR_NO_FILE_SPECIFIED');
+
+      return $this->mediaJson($response->withStatus(403), $data);
+    }
+
+    if (\UPLOAD_ERR_OK !== $file->getError()) {
+      $data['error'] = $this->mediaUploadError($file->getError());
 
       return $this->mediaJson($response->withStatus(403), $data);
     }
@@ -704,7 +728,9 @@ trait MediasControllerTrait
     // Belt and braces on top of the uploader's mime check: the extension the
     // file will be STORED under is taken from the client-supplied name, so it
     // is the extension that has to clear the whitelist.
-    $ext = \strtolower((new \SplFileInfo((string)($file->getClientFilename() ?? '')))->getExtension());
+    // SplFileInfo throws a ValueError on a NUL byte: such a name has no extension
+    $clientName = (string)($file->getClientFilename() ?? '');
+    $ext = \str_contains($clientName, "\0") ? '' : \strtolower((new \SplFileInfo($clientName))->getExtension());
     $authExts = \array_map('strtolower', $this->mediaConfig()->authExts());
 
     if ('' === $ext || false === \in_array($ext, $authExts, true)) {
@@ -715,12 +741,20 @@ trait MediasControllerTrait
       return $this->mediaJson($response->withStatus(403), $data);
     }
 
+    $handed = null;
+
     try {
-      $result = $this->mediaManager()->upload(PsrUploadedFileBridge::toHttpFoundation($file), $folder, $force);
+      $handed = PsrUploadedFileBridge::toHttpFoundation($file);
+      $result = $this->mediaManager()->upload($handed, $folder, $force);
     } catch (\Throwable $e) {
-      $data['error'] = $this->mediaTranslate('MEDIAMANAGER_ERROR_OPERATION_FAILED', ['%error%' => $e->getMessage()]);
+      $data['error'] = $this->mediaTranslate('MEDIAMANAGER_ERROR_OPERATION_FAILED', ['%error%' => $this->mediaWithoutPaths($e->getMessage())]);
 
       return $this->mediaJson($response->withStatus(403), $data);
+    } finally {
+      // a stream-only upload was spooled to a temporary file: drop it when the library did not take it
+      if (null !== $handed) {
+        PsrUploadedFileBridge::discard($handed);
+      }
     }
 
     if (false === $result->isSuccess()) {
@@ -734,6 +768,28 @@ trait MediasControllerTrait
     $data['status'] = 200;
 
     return $this->mediaJson($response, $data);
+  }
+
+  /**
+   * The message of an upload PHP refused: over its size limit is "too big",
+   * with the library's ceiling; a transfer it broke off is an operation
+   * failure that says why.
+   */
+  private function mediaUploadError(int $error): string
+  {
+    if (\UPLOAD_ERR_INI_SIZE === $error || \UPLOAD_ERR_FORM_SIZE === $error) {
+      return $this->mediaTranslate('MEDIAMANAGER_ERROR_UPLOAD_FILE_TOO_BIG', ['%maxFileSize%' => $this->mediaConfig()->maxWeight()]);
+    }
+
+    $reason = match ($error) {
+      \UPLOAD_ERR_PARTIAL => 'the upload was interrupted',
+      \UPLOAD_ERR_NO_TMP_DIR => 'the server has no temporary folder',
+      \UPLOAD_ERR_CANT_WRITE => 'the server could not write the file',
+      \UPLOAD_ERR_EXTENSION => 'a PHP extension stopped the upload',
+      default => 'upload error ' . $error,
+    };
+
+    return $this->mediaTranslate('MEDIAMANAGER_ERROR_OPERATION_FAILED', ['%error%' => $reason]);
   }
 
   // -------------------------------------------------------------- selector --
@@ -752,8 +808,8 @@ trait MediasControllerTrait
     $config = $this->mediaConfig();
     $query = $request->getQueryParams();
 
-    $folder = $this->mediaManager()->decodePath((string)($query['folder'] ?? ''));
-    $mode = self::MEDIA_MODE_EDITOR === (string)($query['mode'] ?? '') ? self::MEDIA_MODE_EDITOR : '';
+    $folder = $this->mediaManager()->decodePath($this->mediaString($query['folder'] ?? ''));
+    $mode = self::MEDIA_MODE_EDITOR === $this->mediaString($query['mode'] ?? '') ? self::MEDIA_MODE_EDITOR : '';
 
     $tree = $this->mediaManager()->getSelectorList(
       $folder,
@@ -786,30 +842,32 @@ trait MediasControllerTrait
    */
   protected function mediaCurrentFigure(array $query): ?array
   {
-    $src = \trim((string)($query['src'] ?? ''));
+    $src = \trim($this->mediaString($query['src'] ?? ''), self::MEDIA_TRIM);
     if ('' === $src) {
       return null;
     }
 
-    $align = (string)($query['align'] ?? '');
+    $align = $this->mediaString($query['align'] ?? '');
 
     return [
       'src' => $src,
-      'alt' => (string)($query['alt'] ?? ''),
-      'caption' => (string)($query['caption'] ?? ''),
+      'alt' => $this->mediaString($query['alt'] ?? ''),
+      'caption' => $this->mediaString($query['caption'] ?? ''),
       'align' => \in_array($align, self::MEDIA_ALIGNMENTS, true) ? $align : '',
     ];
   }
 
   // ------------------------------------------------------------- internals --
 
+  /** The library engine, built from mediaConfig() once per controller. */
   protected function mediaManager(): MediaManager
   {
     return $this->mediaManagerInstance ??= new MediaManager($this->mediaConfig());
   }
 
   /**
-   * The refresh envelope the admin JS reloads the whole screen from.
+   * The refresh envelope the admin JS reloads the whole screen from. $data
+   * adds keys; the envelope's own keys win over them.
    */
   protected function mediaEnvelope(ResponseInterface $response, array $data = []): ResponseInterface
   {
@@ -830,6 +888,11 @@ trait MediasControllerTrait
     ]));
   }
 
+  /**
+   * The Dropzone options: the upload URL, the CSRF token as a param, and the
+   * accepted files and max size of $uploadType ('image', 'document', or ''
+   * for every type).
+   */
   protected function mediaDropzoneConfig(string $uploadType = ''): array
   {
     return \array_merge(
@@ -900,6 +963,25 @@ trait MediasControllerTrait
     ]);
   }
 
+  /**
+   * A request value read as text: `x[]=…` makes an array of what the endpoint
+   * expects as a string, and an array is no folder or file name.
+   */
+  protected function mediaString(mixed $value): string
+  {
+    return \is_scalar($value) ? (string)$value : '';
+  }
+
+  /**
+   * An exception message on its way to the browser, without the directories
+   * of the paths it names: `C:\tmp\php1A.tmp` and `/var/www/media/a.gif` keep
+   * their last segment only.
+   */
+  protected function mediaWithoutPaths(string $message): string
+  {
+    return (string)\preg_replace('#(?:[A-Za-z]:)?[\\\\/](?:[^\\\\/\s"\']+[\\\\/])+#', '', $message);
+  }
+
   /** The `m[...]` bag every media modal form posts. */
   protected function mediaPosted(ServerRequestInterface $request): array
   {
@@ -934,7 +1016,8 @@ trait MediasControllerTrait
   }
 
   /**
-   * Refuse anything structural before even opening a dialog.
+   * Refuse anything structural before even opening a dialog: the error answer
+   * for the root or a system folder, null when the folder may change.
    */
   protected function mediaGuardEditableFolder(ResponseInterface $response, string $folder): ?ResponseInterface
   {
@@ -962,13 +1045,15 @@ trait MediasControllerTrait
     return $this->mediaJson($response, ['error' => $this->mediaTranslate('MEDIAMANAGER_ERROR_PROTECT_DISABLED')]);
   }
 
+  /** Write $payload as the JSON body; the bytes that are not UTF-8 are substituted. */
   protected function mediaJson(ResponseInterface $response, array $payload): ResponseInterface
   {
-    $response->getBody()->write((string)\json_encode($payload, \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE));
+    $response->getBody()->write((string)\json_encode($payload, \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE | \JSON_INVALID_UTF8_SUBSTITUTE));
 
     return $response->withHeader('Content-Type', 'application/json; charset=utf-8');
   }
 
+  /** Escape text for the HTML the details pane prints raw. */
   protected function mediaEscape(string $value): string
   {
     return \htmlspecialchars($value, \ENT_QUOTES, 'UTF-8');
@@ -996,6 +1081,7 @@ trait MediasControllerTrait
     return $this->mediaStateCache[$key] ?? '';
   }
 
+  /** Change one state key and store the whole state through mediaStateSave(). */
   protected function mediaSet(string $key, string $value): void
   {
     // Seeds the cache before writing into it.

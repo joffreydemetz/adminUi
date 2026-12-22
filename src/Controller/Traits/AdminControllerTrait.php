@@ -31,8 +31,8 @@ use Psr\Http\Message\ServerRequestInterface;
  * The /admin plumbing on the callisto admin contract : framework task URLs
  * ({component}/list|add|edit|save|apply|publish|unpublish|trash|cancel +
  * json publish/unpublish/changeorder/setFilters/resetFilters), adminUi value
- * objects for the toolbar/columns/rows/filterbar, layouts/** views rendered by
- * the site's admin renderer.
+ * objects for the toolbar/columns/rows/filterbar, and the `items` / `item`
+ * views (adminViewName()) rendered by the site's admin renderer.
  *
  * A consuming controller is its component slug, its title, its service, and how
  * a row and a form look — nothing else :
@@ -89,24 +89,37 @@ trait AdminControllerTrait
   /** Render one admin view through the site chrome. */
   abstract protected function adminRender(ResponseInterface $response, string $view, array $vData, string $component, string $task): ResponseInterface;
 
+  /** Queue a message for the next page; $type is 'success' or 'error'. */
   abstract protected function adminFlash(string $message, string $type = 'success'): void;
 
   /** The token the admin forms must post back. */
   abstract protected function adminCsrfToken(): string;
 
-  /** @return array{search:string, orderBy:string, limit:int} the session filter state */
+  /** @return array{search:string, orderBy:string, limit:int} the session filter state, plus one key per filterOptions() name */
   abstract protected function adminFilterState(string $component): array;
 
+  /**
+   * Store the posted filter[...] values in the session. `search` arrives as a
+   * string, `limit` as a count of rows and `orderBy` as a string, or not at all
+   * when the posted value had the wrong shape; the other keys come as given:
+   * keeping only the known ones, and their valid values, is the site's.
+   */
   abstract protected function adminFiltersSet(string $component, array $filter): void;
 
+  /** Forget the component's filter state: the next list starts from the defaults. */
   abstract protected function adminFiltersReset(string $component): void;
 
   // ---------------------------------------------------------------- tasks --
 
+  /**
+   * GET {component}/list/?page= — one page of rows under the session filter
+   * state. A page out of range is clamped to the first or the last.
+   */
   public function list(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
   {
     $component = $this->component();
-    $state = $this->adminFilterState($component);
+    // a session stored with a value of the wrong shape lists on that key's default
+    $state = $this->adminFilterValues($this->adminFilterState($component)) + ['search' => '', 'orderBy' => '', 'limit' => 25];
     $limit = $state['limit'];
 
     $total = $this->service()->count(ListState::fromFilters($state));
@@ -143,11 +156,13 @@ trait AdminControllerTrait
     return $this->adminRender($response, $this->adminViewName('items'), $vData, $component, 'list');
   }
 
+  /** GET {component}/add/ — the blank form. */
   public function add(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
   {
     return $this->renderItem($response, $this->buildForm(null), null);
   }
 
+  /** GET {component}/edit/?id= — the form of one row; an unknown id flashes notFound and redirects to the list. */
   public function edit(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
   {
     $id = (int) ($request->getQueryParams()['id'] ?? 0);
@@ -161,31 +176,37 @@ trait AdminControllerTrait
     return $this->renderItem($response, $this->buildForm($item), $id);
   }
 
+  /** POST {component}/save/ — save, then back to the list. */
   public function save(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
   {
     return $this->handleSave($request, $response, false);
   }
 
+  /** POST {component}/apply/ — save, then back to the row's form. */
   public function apply(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
   {
     return $this->handleSave($request, $response, true);
   }
 
+  /** {component}/cancel/ — back to the list, nothing saved. */
   public function cancel(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
   {
     return $this->redirect($response, $this->listUrl());
   }
 
+  /** POST {component}/publish/ — publish the `id` selection, then back to the list. */
   public function publish(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
   {
     return $this->togglePublished($request, $response, 1, $this->adminText('selectionPublished'));
   }
 
+  /** POST {component}/unpublish/ — unpublish the `id` selection, then back to the list. */
   public function unpublish(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
   {
     return $this->togglePublished($request, $response, 0, $this->adminText('selectionUnpublished'));
   }
 
+  /** POST {component}/trash/ — delete the `id` selection, then back to the list. */
   public function trash(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
   {
     $ids = $this->idsFromBody($request);
@@ -209,7 +230,10 @@ trait AdminControllerTrait
     return $this->jsonSetPublished($request, $response, 0);
   }
 
-  /** POST /admin/json/{c}/changeorder/ — {success:true} for admin.js. */
+  /**
+   * POST /admin/json/{c}/changeorder/ — {success:true} for admin.js, also when
+   * `id` or `newValue` is missing and nothing moved.
+   */
   public function changeorder(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
   {
     $q = (array) $request->getParsedBody();
@@ -222,15 +246,45 @@ trait AdminControllerTrait
     return $this->json($response, ['success' => true]);
   }
 
-  /** POST /admin/json/{c}/setFilters/ — store filter[...] in session. */
+  /** POST /admin/json/{c}/setFilters/ — store filter[...] in session, through adminFiltersSet(). */
   public function setFilters(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
   {
     $data = (array) $request->getParsedBody();
-    $this->adminFiltersSet($this->component(), (array) ($data['filter'] ?? []));
+    $this->adminFiltersSet($this->component(), $this->adminFilterValues((array) ($data['filter'] ?? [])));
 
     return $this->json($response, ['success' => true]);
   }
 
+  /**
+   * The three filter keys the trait reads, typed: `search` and `orderBy` as
+   * strings, `limit` as a count of rows (0 = all). A value of the wrong shape
+   * (an array, a limit that is not a number) is dropped; the other keys pass
+   * as given.
+   */
+  private function adminFilterValues(array $filter): array
+  {
+    foreach (['search', 'orderBy'] as $key) {
+      if (\array_key_exists($key, $filter)) {
+        if (\is_string($filter[$key]) || \is_int($filter[$key]) || \is_float($filter[$key])) {
+          $filter[$key] = (string) $filter[$key];
+        } else {
+          unset($filter[$key]);
+        }
+      }
+    }
+
+    if (\array_key_exists('limit', $filter)) {
+      if (\is_numeric($filter['limit'])) {
+        $filter['limit'] = \max(0, (int) $filter['limit']);
+      } else {
+        unset($filter['limit']);
+      }
+    }
+
+    return $filter;
+  }
+
+  /** POST /admin/json/{c}/resetFilters/ — forget the filter state; {success:true}. */
   public function resetFilters(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
   {
     $this->adminFiltersReset($this->component());
@@ -262,6 +316,10 @@ trait AdminControllerTrait
     return 'views/admin/' . $name . '.tmpl';
   }
 
+  /**
+   * The list header: checkbox, label, published, ordering, id and triggers.
+   * The site's buildRow() fills the matching keys.
+   */
   protected function buildColumns(array $state): Columns
   {
     $columns = new Columns($this->component());
@@ -275,6 +333,11 @@ trait AdminControllerTrait
     return $columns;
   }
 
+  /**
+   * The list toolbar: add, then publish / unpublish / trash, which act on the
+   * checked rows and are posted (`data-method="post"`). The subtitle is the
+   * row count.
+   */
   protected function buildToolbar(int $total): AdminToolbar
   {
     $component = $this->component();
@@ -352,6 +415,10 @@ trait AdminControllerTrait
     return $filterbar;
   }
 
+  /**
+   * The pager's data, linking to listUrl(); null when everything fits on one
+   * page.
+   */
   protected function buildPagination(int $pages, int $page): ?array
   {
     if ($pages <= 1) {
@@ -447,10 +514,16 @@ trait AdminControllerTrait
     };
   }
 
+  /**
+   * Render the item view: the form posts to {component}/save/, with the item
+   * toolbar. $id null is a new row.
+   */
   protected function renderItem(ResponseInterface $response, Form $form, ?int $id): ResponseInterface
   {
     $component = $this->component();
-    // The framework form name — admin.js submits form[name='adminForm'].
+    // The default action; admin.js sets the save / apply button's href on
+    // form[name='adminForm'] before submitting it, so buildForm() names its
+    // form adminForm (the FormView name below is not part of the data).
     $form->setAction($this->adminBaseUrl() . '/' . $component . '/save/');
 
     $view = new FormView('adminForm');
@@ -467,6 +540,10 @@ trait AdminControllerTrait
     return $this->adminRender($response, $this->adminViewName('item'), $vData, $component, 'form');
   }
 
+  /**
+   * The form toolbar: save, apply, then cancel. The subtitle says whether the
+   * row is new ($id null) or edited.
+   */
   protected function buildItemToolbar(?int $id): AdminToolbar
   {
     $component = $this->component();
@@ -495,6 +572,12 @@ trait AdminControllerTrait
     return $toolbar;
   }
 
+  /**
+   * Hand the posted body to the service. A failure flashes its messages and
+   * re-renders the form with the posted values and a 422; a success flashes
+   * saved or created and redirects to the row's form ($stay) or the list.
+   * The row id is the body's `id`, none or 0 for a new row.
+   */
   protected function handleSave(ServerRequestInterface $request, ResponseInterface $response, bool $stay): ResponseInterface
   {
     $data = (array) $request->getParsedBody();
@@ -518,6 +601,10 @@ trait AdminControllerTrait
     return $this->redirect($response, $this->listUrl());
   }
 
+  /**
+   * Set the `id` selection's published flag to $to (1 or 0), flash $message
+   * when there was a selection, and redirect to the list.
+   */
   protected function togglePublished(ServerRequestInterface $request, ResponseInterface $response, int $to, string $message): ResponseInterface
   {
     $ids = $this->idsFromBody($request);
@@ -532,12 +619,12 @@ trait AdminControllerTrait
   /**
    * What publish()/unpublish() do, answered as JSON so the row can repaint
    * itself instead of the list reloading. `id` rides the POST body (csv
-   * accepted, like the toolbar tasks); CsrfMiddleware has already vetted it.
+   * accepted, like the toolbar tasks); the site's CSRF check covers it. No
+   * selection answers `error`.
    */
   private function jsonSetPublished(ServerRequestInterface $request, ResponseInterface $response, int $to): ResponseInterface
   {
-    $raw = (string) (((array) $request->getParsedBody())['id'] ?? '');
-    $ids = \array_values(\array_filter(\array_map('intval', \explode(',', $raw))));
+    $ids = $this->idsFromBody($request);
 
     if (!$ids) {
       return $this->json($response, ['error' => $this->adminText('notFound')]);
@@ -555,12 +642,21 @@ trait AdminControllerTrait
   /**
    * The selection publish / unpublish / trash act on: `id=1,2,3` in the POST
    * body (jizy.admin.js posts the toolbar selection and the row trash link).
+   * An array value is no selection; an id that is not positive is dropped, a
+   * repeated one counts once.
+   *
+   * @return array<int>
    */
   protected function idsFromBody(ServerRequestInterface $request): array
   {
     $raw = ((array) $request->getParsedBody())['id'] ?? '';
+    if (!\is_string($raw)) {
+      return [];
+    }
 
-    return \is_string($raw) ? \array_values(\array_filter(\array_map('intval', \explode(',', $raw)))) : [];
+    $ids = \array_filter(\array_map('intval', \explode(',', $raw)), static fn (int $id): bool => $id > 0);
+
+    return \array_values(\array_unique($ids));
   }
 
   /**
@@ -570,24 +666,28 @@ trait AdminControllerTrait
    */
   protected function idsFromQuery(ServerRequestInterface $request): array
   {
-    $raw = (string) ($request->getQueryParams()['id'] ?? '');
+    $raw = $request->getQueryParams()['id'] ?? '';
 
-    return \array_values(\array_filter(\array_map('intval', \explode(',', $raw))));
+    return \is_string($raw) ? \array_values(\array_filter(\array_map('intval', \explode(',', $raw)))) : [];
   }
 
+  /** The component's list URL, where most tasks redirect. */
   protected function listUrl(): string
   {
     return $this->adminBaseUrl() . '/' . $this->component() . '/list/';
   }
 
+  /** A 302 to $url. */
   protected function redirect(ResponseInterface $response, string $url): ResponseInterface
   {
     return $response->withHeader('Location', $url)->withStatus(302);
   }
 
+  /** Write $payload as the JSON body; the bytes that are not UTF-8 are substituted. */
   protected function json(ResponseInterface $response, array $payload): ResponseInterface
   {
-    $response->getBody()->write(\json_encode($payload));
+    // text that is not UTF-8 (a latin-1 label from an old table) is substituted, never an empty body
+    $response->getBody()->write((string) \json_encode($payload, \JSON_INVALID_UTF8_SUBSTITUTE));
 
     return $response->withHeader('Content-Type', 'application/json; charset=utf-8');
   }

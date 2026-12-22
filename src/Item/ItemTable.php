@@ -28,6 +28,10 @@ class ItemTable extends Element
   private Columns $columns;
   private array $rows = [];
 
+  /**
+   * The columns are a Columns named `<name>_columns`. The name is not part of
+   * the data.
+   */
   public function __construct(string $name)
   {
     $this->name = $name;
@@ -35,7 +39,13 @@ class ItemTable extends Element
   }
 
   /**
-   * Add a column to the table
+   * Add a column to the table, or return the one already under that name: the
+   * other arguments are then ignored.
+   *
+   * @param string $type   the cell type the view switches on, also a CSS class; '' takes the name
+   * @param string $title  the header text
+   * @param bool   $hidden flagged `hidden` in the column's data
+   * @param string $size   a raw CSS width ('60px', '10%'), written as style="width:…"; '' for none
    */
   public function addColumn(string $name, string $type = '', string $title = '', bool $hidden = false, string $size = ''): Column
   {
@@ -51,7 +61,9 @@ class ItemTable extends Element
   }
 
   /**
-   * Add a row to the table
+   * Add a row to the table.
+   *
+   * @param array<string,mixed> $data column name => value, handed to the view as is
    */
   public function addRow(array $data): static
   {
@@ -60,7 +72,9 @@ class ItemTable extends Element
   }
 
   /**
-   * Set all rows at once
+   * Set all rows at once, replacing those added before.
+   *
+   * @param array<array<string,mixed>> $rows
    */
   public function setRows(array $rows): static
   {
@@ -76,6 +90,11 @@ class ItemTable extends Element
     return $this->rows;
   }
 
+  /**
+   * {@inheritDoc}
+   *
+   * Adds `columns` (the data of every column) and `rows` (as given).
+   */
   public function toData(): array
   {
     $data = parent::toData();

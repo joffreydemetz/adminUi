@@ -10,9 +10,11 @@
 namespace JDZ\AdminUi\ValueObject;
 
 /**
- * ModalChrome represents the chrome configuration for modal dialogs.
- * Replaces the scattered response->data->set() calls for title, noheader, closeIcon, size.
+ * ModalChrome represents the chrome configuration for modal dialogs: the title,
+ * size, noheader and closeIcon keys a modal answer carries.
  * 
+ * @deprecated since 2.4.0, removed in 3.0.0: nothing builds one; the traits hand the modal title and size to their views directly
+ *
  * @author Joffrey Demetz <joffrey.demetz@gmail.com>
  */
 class ModalChrome
@@ -22,6 +24,11 @@ class ModalChrome
   public const SIZE_LG = 'lg';
   public const SIZE_XL = 'xl';
 
+  /**
+   * @param string $size      one of the SIZE_* constants
+   * @param bool   $noheader  true to show no header
+   * @param bool   $closeIcon true to show the close icon
+   */
   public function __construct(
     public string $title = '',
     public string $size = self::SIZE_MD,
@@ -30,7 +37,8 @@ class ModalChrome
   ) {}
 
   /**
-   * Create a ModalChrome from an array of data
+   * Create a ModalChrome from an array of data, the keys of toArray(); a
+   * missing key takes its default
    */
   public static function fromArray(array $data): static
   {
@@ -56,7 +64,7 @@ class ModalChrome
   }
 
   /**
-   * Set the title
+   * A copy with this title
    */
   public function withTitle(string $title): static
   {
@@ -66,7 +74,7 @@ class ModalChrome
   }
 
   /**
-   * Set the size
+   * A copy with this size
    */
   public function withSize(string $size): static
   {
@@ -76,7 +84,7 @@ class ModalChrome
   }
 
   /**
-   * Set noheader flag
+   * A copy with this noheader flag
    */
   public function withNoHeader(bool $noheader = true): static
   {
@@ -86,7 +94,7 @@ class ModalChrome
   }
 
   /**
-   * Set closeIcon flag
+   * A copy with this closeIcon flag
    */
   public function withCloseIcon(bool $closeIcon = true): static
   {

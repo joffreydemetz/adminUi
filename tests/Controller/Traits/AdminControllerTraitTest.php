@@ -373,6 +373,44 @@ class AdminControllerTraitTest extends TestCase
     $this->assertSame('things', $this->controller->filtersReset);
   }
 
+  /** A posted filter of the wrong shape never reaches the site's store: list() reads those three keys raw. */
+  public function testSetFiltersTypesTheThreeKeysTheListReads(): void
+  {
+    $this->controller->setFilters($this->post(['filter' => ['search' => ['x'], 'limit' => 'abc', 'orderBy' => ['title'], 'idCat' => '7']]), new Response());
+    $this->assertSame(['things', ['idCat' => '7']], $this->controller->filtersSet);
+
+    $this->controller->setFilters($this->post(['filter' => ['search' => 12, 'limit' => '10', 'orderBy' => 'title ASC']]), new Response());
+    $this->assertSame(['things', ['search' => '12', 'limit' => 10, 'orderBy' => 'title ASC']], $this->controller->filtersSet);
+
+    $this->controller->setFilters($this->post(['filter' => ['limit' => '-5']]), new Response());
+    $this->assertSame(['things', ['limit' => 0]], $this->controller->filtersSet);
+  }
+
+  /** A session stored before 2.4.0 with a bad value still lists, on the defaults of the bad keys. */
+  public function testAStoredStateOfTheWrongShapeStillLists(): void
+  {
+    $this->controller->state = ['search' => ['x'], 'orderBy' => ['title'], 'limit' => 'abc'];
+
+    $this->controller->list($this->get(), new Response());
+
+    $listed = $this->service->lastList;
+    $this->assertSame(25, $listed->limit);
+    $this->assertSame('', $listed->search);
+    $this->assertSame('', $listed->orderBy);
+    $this->assertSame('ASC', $this->controller->lastVData['orderDir']);
+  }
+
+  /** A repeated id counts once (one row: the singular message), a negative id is no id. */
+  public function testTheSelectionDropsRepeatsAndNegativeIds(): void
+  {
+    $this->controller->trash($this->post(['id' => '4,4']), new Response());
+    $this->assertSame([4], $this->service->lastDeleted);
+    $this->assertSame([['Élément supprimé.', 'success']], $this->controller->flashes);
+
+    $this->controller->publish($this->post(['id' => '-2,3,-2,3']), new Response());
+    $this->assertSame([3], $this->service->lastPublished[0]);
+  }
+
   // ------------------------------------------------------------ contract --
 
   public function testListStateSplitsTheKnownKeysFromTheExtraFilters(): void
@@ -401,6 +439,33 @@ class AdminControllerTraitTest extends TestCase
     $this->assertFalse($ko->isOk());
     $this->assertSame(2, $ko->id);
     $this->assertSame(['title' => 'Titre requis.'], $ko->errors);
+  }
+
+  /** `id[]=2` is no selection: it answers the not-found error, without an "Array to string" warning. */
+  public function testJsonPublishWithAnArrayIdIsAnError(): void
+  {
+    $data = $this->json($this->controller->jsonPublish($this->post(['id' => ['2']]), new Response()));
+
+    $this->assertSame('Élément introuvable.', $data['error']);
+    $this->assertNull($this->service->lastPublished);
+  }
+
+  public function testTheDeprecatedQueryIdsTakeAnArrayAsNoSelection(): void
+  {
+    $read = new \ReflectionMethod($this->controller, 'idsFromQuery');
+
+    $this->assertSame([2, 3], $read->invoke($this->controller, $this->get(['id' => '2,3'])));
+    $this->assertSame([], $read->invoke($this->controller, $this->get(['id' => ['2']])));
+  }
+
+  /** Text that is not UTF-8 (a latin-1 label from an old table) is substituted, never an empty body. */
+  public function testAJsonAnswerSurvivesInvalidUtf8(): void
+  {
+    $answer = new \ReflectionMethod($this->controller, 'json');
+
+    $response = $answer->invoke($this->controller, new Response(), ['message' => "Caf\xE9"]);
+
+    $this->assertSame(['message' => "Caf\u{FFFD}"], $this->json($response));
   }
 
   // ------------------------------------------------------------- helpers --

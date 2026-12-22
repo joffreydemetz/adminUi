@@ -148,4 +148,18 @@ class FiltersFormTest extends TestCase
     $this->assertCount(1, $bar['filters']);
     $this->assertCount(3, $bar['hidden']);
   }
-}
+
+  /** A limit read back from the session as a string still selects its option. */
+  public function testAStringLimitSelectsItsOption(): void
+  {
+    $limit = $this->build(['limit' => '50'] + self::STATE)['fieldsets']['sorting']['fields']['limit'];
+
+    $selected = [];
+    foreach ($limit['field']['options'] as $option) {
+      if ($option['selected']) {
+        $selected[] = $option['attrs']['value'];
+      }
+    }
+
+    $this->assertSame(['50'], $selected);
+  }}

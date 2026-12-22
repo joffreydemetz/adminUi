@@ -3,7 +3,8 @@
 Framework-agnostic admin UI rendering primitives.
 
 Value objects that serialize (via `toData()`) to the JSON consumed by the JS
-admin bundle — no HTTP, no database, no app lifecycle. Built on
+admin bundle — no HTTP, no database, no app lifecycle; the two opt-in
+controller traits are the exception (see Scope). Built on
 [`jdz/htmlrenderer`](https://jdz.joffreydemetz.com/htmlrenderer) and
 [`jdz/ui`](https://jdz.joffreydemetz.com/ui).
 
@@ -15,16 +16,18 @@ composer require jdz/adminui
 
 ## Requirements
 
-- PHP >= 8.2
-- [`jdz/htmlrenderer`](https://jdz.joffreydemetz.com/htmlrenderer) ^1.0
-- [`jdz/data`](https://jdz.joffreydemetz.com/data) ^2.0
-- [`jdz/form`](https://jdz.joffreydemetz.com/form) ^1.1
+- PHP >= 8.2, tested on 8.2 to 8.6 (3.0.0 will require 8.5: see [UPGRADE.md](UPGRADE.md))
+- [`jdz/htmlrenderer`](https://jdz.joffreydemetz.com/htmlrenderer) ^1.0.5
+- [`jdz/data`](https://jdz.joffreydemetz.com/data) ^2.0.1
+- [`jdz/form`](https://jdz.joffreydemetz.com/form) ^1.3
 - [`jdz/ui`](https://jdz.joffreydemetz.com/ui) ^1.0
 - `psr/http-message` ^1.1 || ^2.0
 
-Suggested, only for `MediasControllerTrait`: `jdz/mediamanager` ^3.0 (the media
-library engine it drives; 2.x still works) and `symfony/http-foundation` (the
-uploaded-file type `jdz/mediamanager` speaks).
+Suggested, only for `MediasControllerTrait`: `jdz/mediamanager` ^3.1 (the media
+library engine it drives; 3.1 refuses a NUL byte in a path, which PHP 8.6 file
+functions throw on), `symfony/http-foundation` ^7.4.27 (the uploaded-file type
+`jdz/mediamanager` speaks) and `ext-fileinfo` (the upload's mime is read from
+its bytes).
 
 ## Contents
 
@@ -33,8 +36,8 @@ uploaded-file type `jdz/mediamanager` speaks).
 | `JDZ\AdminUi\List` | `Columns`, `Column`, `Triggers`, `Trigger`, `ItemActions`, `Row`, `RowInterface` |
 | `JDZ\AdminUi\Toolbar` | `Toolbar`, `ToolbarButton`, `AdminToolbar` |
 | `JDZ\AdminUi\Item` | `Item`, `ItemSection`, `ItemField`, `ItemTable` — read-only detail views |
-| `JDZ\AdminUi\Form` | `FormView` (wraps a [`jdz/form`](https://jdz.joffreydemetz.com/form) form with fieldset panel states), `FormActions`, `FiltersForm` (the list filterbar form, see below) |
-| `JDZ\AdminUi\ValueObject` | `ModalChrome`, `Filterbar` |
+| `JDZ\AdminUi\Form` | `FormView` (wraps a [`jdz/form`](https://jdz.joffreydemetz.com/form) form with fieldset panel states), `FiltersForm` (the list filterbar form, see below); `FormActions` (deprecated, removed in 3.0.0) |
+| `JDZ\AdminUi\ValueObject` | `Filterbar`; `ModalChrome` (deprecated, removed in 3.0.0) |
 | `JDZ\AdminUi\Contract` | `AdminServiceInterface`, `ListState`, `SaveResult` — what an entity admin asks of the app |
 | `JDZ\AdminUi\Controller\Traits` | `AdminControllerTrait` — the shared entity admin; `MediasControllerTrait` — the shared media manager (both opt-in, see below) |
 | `JDZ\AdminUi\Controller` | `PsrUploadedFileBridge` — the PSR-7 → HttpFoundation uploaded-file adapter the media manager needs; `AdminControllerTrait`, `MediasControllerTrait` — deprecated aliases of the `Traits\` ones (see Upgrading to 2.0.0) |
@@ -51,6 +54,18 @@ The one exception is `JDZ\AdminUi\Controller\` — shared admin *behaviour*, for
 the screens where six back offices would otherwise grow six copies of the same
 file. It is opt-in: nothing else in the package touches HTTP, and the extra
 dependencies are `suggest`ed rather than required.
+
+## Upgrading to 2.4.0
+
+Nothing breaks. `FormActions`, `ModalChrome` and `Filterbar::fromLegacyArray()`
+are deprecated: nothing in the sites uses them, and 3.0.0 removes them with the
+rest of [UPGRADE.md](UPGRADE.md). The lowest versions of jdz/htmlrenderer,
+jdz/data and jdz/form allowed go up to what adminUi already used
+(`composer update jdz/adminui -W` takes them).
+
+An upload PHP refused now answers `MEDIAMANAGER_ERROR_UPLOAD_FILE_TOO_BIG`
+(`%maxFileSize%`) or `MEDIAMANAGER_ERROR_OPERATION_FAILED` (`%error%`) instead
+of "no file specified": give both a text in the site's translations.
 
 ## Upgrading to 2.3.0
 
@@ -103,7 +118,7 @@ A site whose templates live under `templates/admin/` overrides one line each.
 The medias controller carries its own copy because it is standalone — it does
 not use `AdminControllerTrait`.
 
-The defaults become `views/<name>.twig` in 3.0.0.
+The defaults become `views/<name>.twig` in 3.0.0 (see [UPGRADE.md](UPGRADE.md)).
 
 ## Upgrading to 2.0.0
 
@@ -131,6 +146,67 @@ IconPrefix::use('icon icon-');   // -> class="icon icon-plus"
 The default is `glyphicons glyphicons-`, which is what every consumer painted
 before this was configurable — so an admin that says nothing keeps exactly the
 markup it had. Set it once at bootstrap, before the first toolbar is built.
+
+## The value objects
+
+Each one is built, then serialised with `toData()` for the view. A list: its
+header, then one row with its triggers (the row icons):
+
+```php
+use JDZ\AdminUi\List\Columns;
+use JDZ\AdminUi\List\Row;
+
+$columns = new Columns('formations');
+$columns->createColumn('checkbox');
+$columns->createColumn('label', 'label', 'Titre');
+$columns->createColumn('published', 'boolean', 'Publié');
+$columns->createColumn('triggers');
+
+$row = new Row(['id' => 12, 'label' => 'Anglais', 'published' => 1]);
+$row->getTriggers()->getItemTrigger('edit', null, 'edit')
+  ->setHref('/admin/formations/edit/?id=12')
+  ->setTip('Modifier');
+$row->getTriggers()->getItemTrigger('trash', null, 'bin')
+  ->setHref('/admin/formations/trash/?id=12')
+  ->addDataAttr('method', 'post')            // jizy.admin.js posts it, see 2.3.0
+  ->setTip('Supprimer');
+
+$header = $columns->toData()['columns'];
+$cells = $row->toRowData($columns);         // one value per column, plus actions and triggers
+```
+
+A toolbar drops the dividers left at either end or doubled once the buttons
+around them were not added:
+
+```php
+use JDZ\AdminUi\Toolbar\AdminToolbar;
+
+$toolbar = (new AdminToolbar('toolbar'))->setTitle('Formations');
+$toolbar->getToolbarButton('add', null, 'plus')->setHref('/admin/formations/add/');
+$toolbar->getToolbarButton('beforeTrash', 'divider');
+$toolbar->getToolbarButton('trash', null, 'bin')->addDataAttr('method', 'post');
+
+$data = $toolbar->toData();                 // title, subtitle, buttons
+```
+
+A read-only detail view, in sections of labelled fields; a field marked
+`withEmptyHidden()` is flagged `hidden` when it has no value:
+
+```php
+use JDZ\AdminUi\Item\Item;
+use JDZ\AdminUi\Item\ItemField;
+
+$item = new Item('formation');
+$main = $item->addSection('main', 'Formation');
+$main->addField('title', ItemField::TYPE_TEXT, 'Titre', 'Anglais');
+$main->addField('summary', ItemField::TYPE_HTML, 'Résumé', '')->withEmptyHidden();
+
+$data = $item->toData();
+```
+
+`ItemTable` is the same for a small table inside a detail view (`addColumn()`,
+`addRow()`), and `Filterbar::fromFormData()` reads the filterbar out of a
+serialised `FiltersForm` (the entity admin below builds both).
 
 ## The entity admin
 
@@ -265,7 +341,7 @@ site's i18n map needs `MEDIAMANAGER_ERROR_ROOT_NOT_FOUND` (`%path%`) and
 A consuming controller supplies the per-site parts and nothing else:
 
 ```php
-final class MediasController extends AdminController
+final class MediasController             // standalone: not an AdminController
 {
     use JDZ\AdminUi\Controller\Traits\MediasControllerTrait;
 
@@ -293,8 +369,9 @@ so a site that moves its admin overrides both hooks — and likewise
 `json/medias/selector`, plus `medias` and `medias/download`. The `create`,
 `rename` and `move` folder/file paths answer a GET with the dialog and a POST
 with the operation. `folder/delete` and `file/{delete,protect,unprotect}` are
-POST only (`fileName` in the body; the folder is the session's); `init`, `fs`,
-`file/infos`, the selector and the download are the GETs.
+POST only (`fileName` in the body; the folder is the session's), and so is
+`upload`; `init`, `fs`, `file/infos`, the selector and the download are the
+GETs.
 
 ### The picker
 
@@ -332,15 +409,7 @@ composer test
 
 ## Changelog
 
-- **2.3.0** — **Security (S1)**: publish, unpublish, trash and the media folder / file delete, protect and unprotect take their input from the POST body, so the site's CSRF check covers them and a followed link changes nothing; `changeorder` dropped its GET fallback. The trait's toolbar buttons carry `data-method="post"`; `idsFromBody()` added, `idsFromQuery()` deprecated. Sites flip the routes and rebuild the admin bundle — see *Upgrading to 2.3.0*.
-- **2.2.2** — **Security (D34)**: media downloads are sandboxed (`Content-Security-Policy: sandbox`) and SVG, HTML, XML and text files go out as attachments, so none can run script in the admin origin. The envelope translates jdz/mediamanager 3.0's `filesystem.errors` (a missing library root is a message, no longer a 500); a failed upload spool no longer leaves its temporary file behind. Tested against jdz/mediamanager 3.0.
-- **2.2.1** — The deprecated `Controller\AdminControllerTrait` / `MediasControllerTrait` names are kept through 2.x, removed in 3.0.0 (their docblocks still said 2.1.0). No API change.
-- **2.2.0** — Docblock wording only; no API change.
-- **2.1.0** — Template names come from the site: `adminViewName()` /
-  `mediaView()` hooks (see Upgrading to 2.1.0).
-- **2.0.0** — Controller traits move to `Controller\Traits\`; the admin path
-  is a hook, `adminBaseUrl()` / `mediaBaseUrl()` defaulting to `/admin` (see
-  Upgrading to 2.0.0).
+See [CHANGELOG.md](CHANGELOG.md); what 3.0.0 changes is in [UPGRADE.md](UPGRADE.md).
 
 ## License
 

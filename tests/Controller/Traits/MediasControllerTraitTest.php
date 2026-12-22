@@ -22,6 +22,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Slim\Psr7\Factory\ServerRequestFactory;
+use Slim\Psr7\Factory\StreamFactory;
 use Slim\Psr7\Response;
 use Slim\Psr7\UploadedFile;
 use Symfony\Component\Filesystem\Path;
@@ -755,9 +756,49 @@ class MediasControllerTraitTest extends TestCase
   {
     return [
       'no file field' => ['error' => null],
-      'over the ini size' => ['error' => \UPLOAD_ERR_INI_SIZE],
-      'partial' => ['error' => \UPLOAD_ERR_PARTIAL],
       'no file chosen' => ['error' => \UPLOAD_ERR_NO_FILE],
+    ];
+  }
+
+  /** A file over PHP's size limit is too big, with the library's ceiling, not "no file specified". */
+  #[DataProvider('oversizedUploads')]
+  public function testAnUploadOverThePhpLimitIsTooBig(int $error): void
+  {
+    $controller = new TestMediasController($this->root, ['maxWeightImage' => 3, 'maxWeightDocument' => 1]);
+
+    $response = $controller->upload($this->upload('paysage.gif', 'image/gif', ['folder' => 'photos'], null, $error), new Response());
+
+    $this->assertSame(403, $response->getStatusCode());
+    $this->assertSame('MEDIAMANAGER_ERROR_UPLOAD_FILE_TOO_BIG', $this->json($response)['error']);
+    $this->assertSame(['MEDIAMANAGER_ERROR_UPLOAD_FILE_TOO_BIG', ['%maxFileSize%' => 3]], \end($controller->translations));
+  }
+
+  public static function oversizedUploads(): array
+  {
+    return [
+      'over the ini size' => ['error' => \UPLOAD_ERR_INI_SIZE],
+      'over the form size' => ['error' => \UPLOAD_ERR_FORM_SIZE],
+    ];
+  }
+
+  /** An upload PHP broke off is an operation failure that says why. */
+  #[DataProvider('brokenUploads')]
+  public function testAnUploadPhpBrokeOffIsAnOperationFailure(int $error, string $reason): void
+  {
+    $response = $this->controller->upload($this->upload('paysage.gif', 'image/gif', ['folder' => 'photos'], null, $error), new Response());
+
+    $this->assertSame(403, $response->getStatusCode());
+    $this->assertSame('MEDIAMANAGER_ERROR_OPERATION_FAILED', $this->json($response)['error']);
+    $this->assertSame(['MEDIAMANAGER_ERROR_OPERATION_FAILED', ['%error%' => $reason]], \end($this->controller->translations));
+  }
+
+  public static function brokenUploads(): array
+  {
+    return [
+      'partial' => [\UPLOAD_ERR_PARTIAL, 'the upload was interrupted'],
+      'no temporary folder' => [\UPLOAD_ERR_NO_TMP_DIR, 'the server has no temporary folder'],
+      'cannot write' => [\UPLOAD_ERR_CANT_WRITE, 'the server could not write the file'],
+      'stopped by an extension' => [\UPLOAD_ERR_EXTENSION, 'a PHP extension stopped the upload'],
     ];
   }
 
@@ -942,4 +983,226 @@ class MediasControllerTraitTest extends TestCase
 
     @\rmdir($path);
   }
-}
+
+  // ------------------------------------------------------- hostile input --
+
+  /**
+   * PHP 8.6 file functions throw on a NUL byte. jdz/mediamanager 3.1 refuses
+   * one in a folder or a file name, so no endpoint reaches the disk with it.
+   */
+  #[DataProvider('nulBytes')]
+  public function testANulByteNeverReachesTheFilesystem(string $task, array $query, array $posted): void
+  {
+    $this->assertTheLibraryIsLeftAlone($task, $query, $posted);
+  }
+
+  public static function nulBytes(): array
+  {
+    return [
+      'listing a folder' => ['loadFs', ['folder' => "pho\0tos"], []],
+      'creating a folder' => ['folderCreate', [], ['m' => ['folderName' => "ne\0uf"]]],
+      'creating under a parent' => ['folderCreate', [], ['m' => ['parent' => "sys\0teme", 'folderName' => 'neuf']]],
+      'renaming a folder' => ['folderRename', [], ['m' => ['newName' => "al\0bums"]]],
+      'moving a folder' => ['folderMove', [], ['m' => ['newFolder' => "sys\0teme"]]],
+      'file details' => ['fileInfos', ['fileName' => "une-photo\0.gif"], []],
+      'renaming a file' => ['fileRename', [], ['m' => ['newName' => "image\0.gif"]]],
+      'moving a file' => ['fileMove', [], ['m' => ['fileName' => "une-photo\0.gif", 'newFolder' => 'systeme']]],
+      'moving a file to a folder' => ['fileMove', [], ['m' => ['fileName' => 'une-photo.gif', 'newFolder' => "sys\0teme"]]],
+      'deleting a file' => ['fileDelete', [], ['fileName' => "une-photo\0.gif"]],
+      'downloading a file' => ['fileDownload', ['fileName' => "une-photo\0.gif"], []],
+      'the picker' => ['selector', ['folder' => "pho\0tos"], []],
+    ];
+  }
+
+  public function testAnUploadNamedWithANulByteIsRefused(): void
+  {
+    $before = $this->libraryTree();
+
+    $response = $this->controller->upload($this->upload("paysage\0.php.gif", 'image/gif', ['folder' => 'photos']), new Response());
+
+    $this->assertSame(403, $response->getStatusCode());
+    $this->assertSame('MEDIAMANAGER_ERROR_UPLOAD_FILE_UNAUTH_EXT', $this->json($response)['error']);
+    $this->assertSame($before, $this->libraryTree());
+  }
+
+  public function testAnUploadIntoAFolderWithANulByteIsRefused(): void
+  {
+    $before = $this->libraryTree();
+
+    $response = $this->controller->upload($this->upload('paysage.gif', 'image/gif', ['folder' => "pho\0tos"]), new Response());
+
+    $this->assertSame(403, $response->getStatusCode());
+    $this->assertSame($before, $this->libraryTree());
+  }
+
+  #[DataProvider('watermarkTasks')]
+  public function testAWatermarkTaskOnANameWithANulByteTouchesNothing(string $task): void
+  {
+    $controller = $this->watermarkingController();
+    $before = $this->libraryTree();
+
+    $response = $controller->{$task}($this->post(['fileName' => "une-photo\0.gif"]), new Response());
+
+    $this->assertLessThan(500, $response->getStatusCode());
+    $this->assertArrayHasKey('error', $this->json($response));
+    $this->assertSame($before, $this->libraryTree());
+    $this->assertSame([], \glob($this->protectPath() . '/*') ?: []);
+  }
+
+  public static function watermarkTasks(): array
+  {
+    return ['protect' => ['fileProtect'], 'unprotect' => ['fileUnprotect']];
+  }
+
+  /**
+   * `folder[]=x` makes an array of what the endpoint reads as a string: it is
+   * taken as empty, never cast with an "Array to string" warning.
+   */
+  #[DataProvider('arraysForStrings')]
+  public function testAnArrayWhereAStringIsExpectedIsTakenAsEmpty(string $task, array $query, array $posted): void
+  {
+    $this->assertTheLibraryIsLeftAlone($task, $query, $posted);
+  }
+
+  public static function arraysForStrings(): array
+  {
+    return [
+      'listing a folder' => ['loadFs', ['folder' => ['photos'], 'display' => ['list'], 'only' => ['images']], []],
+      'creating a folder' => ['folderCreate', [], ['m' => ['parent' => ['systeme'], 'folderName' => ['neuf']]]],
+      'renaming a folder' => ['folderRename', [], ['m' => ['newName' => ['albums']]]],
+      'moving a folder' => ['folderMove', [], ['m' => ['newFolder' => ['systeme']]]],
+      'file details' => ['fileInfos', ['fileName' => ['une-photo.gif']], []],
+      'renaming a file' => ['fileRename', [], ['m' => ['newName' => ['image.gif']]]],
+      'moving a file' => ['fileMove', [], ['m' => ['fileName' => ['une-photo.gif'], 'newFolder' => ['systeme']]]],
+      'deleting a file' => ['fileDelete', [], ['fileName' => ['une-photo.gif']]],
+      'downloading a file' => ['fileDownload', ['fileName' => ['une-photo.gif']], []],
+      'the picker' => ['selector', ['folder' => ['photos'], 'mode' => ['editor']], []],
+      'the figure being edited' => ['selector', ['mode' => 'editor', 'src' => ['photos/une-photo.gif'], 'alt' => ['x'], 'caption' => ['x'], 'align' => ['left']], []],
+    ];
+  }
+
+  public function testAnUploadIntoAnArrayFolderLandsAtTheRoot(): void
+  {
+    $data = $this->json($this->controller->upload($this->upload('paysage.gif', 'image/gif', ['folder' => ['photos']]), new Response()));
+
+    $this->assertSame(200, $data['status']);
+    $this->assertSame('', $data['folder']);
+    $this->assertFileExists($this->root . '/paysage.gif');
+  }
+
+  /**
+   * The upload echoes the posted folder back: bytes that are not UTF-8 are
+   * substituted, where json_encode() used to fail into an empty body.
+   */
+  public function testAnInvalidUtf8EchoIsStillJson(): void
+  {
+    $response = $this->controller->upload($this->upload('paysage.php', 'image/gif', ['folder' => "photos\xE9"]), new Response());
+
+    $data = $this->json($response);
+
+    $this->assertSame(403, $response->getStatusCode());
+    $this->assertSame("photos\u{FFFD}", $data['folder']);
+    $this->assertSame('MEDIAMANAGER_ERROR_UPLOAD_FILE_UNAUTH_EXT', $data['error']);
+  }
+
+  /** The reason an upload failed reaches the browser without the server's paths. */
+  public function testAnUploadFailureNamesNoServerPath(): void
+  {
+    $failing = new class implements \Psr\Http\Message\UploadedFileInterface {
+      public function getStream(): \Psr\Http\Message\StreamInterface
+      {
+        throw new \RuntimeException('Could not move "C:\\Windows\\Temp\\php1A2B.tmp" to "/var/www/site/media/photos/paysage.gif" (disk full)');
+      }
+      public function moveTo(string $targetPath): void {}
+      public function getSize(): ?int { return 42; }
+      public function getError(): int { return \UPLOAD_ERR_OK; }
+      public function getClientFilename(): ?string { return 'paysage.gif'; }
+      public function getClientMediaType(): ?string { return 'image/gif'; }
+    };
+
+    $request = (new ServerRequestFactory())
+      ->createServerRequest('POST', '/admin/json/mediamanager/upload')
+      ->withParsedBody(['folder' => ''])
+      ->withUploadedFiles(['fileUploadName' => $failing]);
+
+    $response = $this->controller->upload($request, new Response());
+
+    $this->assertSame(403, $response->getStatusCode());
+    $this->assertSame(
+      ['MEDIAMANAGER_ERROR_OPERATION_FAILED', ['%error%' => 'Could not move "php1A2B.tmp" to "paysage.gif" (disk full)']],
+      \end($this->controller->translations),
+    );
+  }
+
+  /**
+   * A stream-only upload is spooled to a temporary file; when the library
+   * turns it away, that copy is deleted instead of piling up in the temp dir.
+   */
+  public function testARefusedStreamUploadLeavesNoSpoolBehind(): void
+  {
+    $upload = new UploadedFile((new StreamFactory())->createStream('<?php echo 1;'), 'paysage.gif', 'image/gif', 13, \UPLOAD_ERR_OK);
+
+    $request = (new ServerRequestFactory())
+      ->createServerRequest('POST', '/admin/json/mediamanager/upload')
+      ->withParsedBody(['folder' => 'photos'])
+      ->withUploadedFiles(['fileUploadName' => $upload]);
+
+    // tempnam() keeps three prefix characters on Windows, all of them elsewhere
+    $spools = static fn(): array => \glob(\sys_get_temp_dir() . '/jdz*') ?: [];
+    $before = $spools();
+
+    $response = $this->controller->upload($request, new Response());
+
+    $this->assertSame(403, $response->getStatusCode());
+    $this->assertFileDoesNotExist($this->root . '/photos/paysage.gif');
+    $this->assertSame([], \array_values(\array_diff($spools(), $before)), 'the refused upload left its spool behind');
+  }
+
+  public function testAnAcceptedStreamUploadIsStored(): void
+  {
+    $gif = \base64_decode('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7');
+    $upload = new UploadedFile((new StreamFactory())->createStream($gif), 'paysage.gif', 'image/gif', \strlen($gif), \UPLOAD_ERR_OK);
+
+    $request = (new ServerRequestFactory())
+      ->createServerRequest('POST', '/admin/json/mediamanager/upload')
+      ->withParsedBody(['folder' => 'photos'])
+      ->withUploadedFiles(['fileUploadName' => $upload]);
+
+    $data = $this->json($this->controller->upload($request, new Response()));
+
+    $this->assertSame(200, $data['status']);
+    $this->assertSame($gif, \file_get_contents($this->root . '/photos/paysage.gif'));
+  }
+
+  /** Drive one endpoint from the photos folder, une-photo.gif selected, and check nothing moved. */
+  private function assertTheLibraryIsLeftAlone(string $task, array $query, array $posted): void
+  {
+    $this->controller->loadFs($this->get(['folder' => 'photos']), new Response());
+    $this->controller->fileInfos($this->get(['fileName' => 'une-photo.gif']), new Response());
+
+    $before = $this->libraryTree();
+
+    $request = [] === $posted ? $this->get($query) : $this->post($posted);
+    $response = $this->controller->{$task}($request, new Response());
+
+    $this->assertLessThan(500, $response->getStatusCode());
+    $this->assertSame($before, $this->libraryTree());
+  }
+
+  /** @return list<string> every path under the library, relative, sorted */
+  private function libraryTree(): array
+  {
+    $paths = [];
+    $iterator = new \RecursiveIteratorIterator(
+      new \RecursiveDirectoryIterator($this->root, \FilesystemIterator::SKIP_DOTS),
+      \RecursiveIteratorIterator::SELF_FIRST,
+    );
+
+    foreach ($iterator as $entry) {
+      $paths[] = \str_replace('\\', '/', \substr($entry->getPathname(), \strlen($this->root) + 1));
+    }
+
+    \sort($paths);
+
+    return $paths;
+  }}

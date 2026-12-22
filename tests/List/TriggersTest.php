@@ -116,4 +116,12 @@ class TriggersTest extends TestCase
 
     $this->assertSame(['edit', 'publish', 'trash'], \array_column($triggers->toData()['triggers'], 'name'));
   }
-}
+
+  public function testToDataCanBeCalledTwice(): void
+  {
+    $triggers = new Triggers();
+    $triggers->getItemTrigger('delete', 'trash');
+    $triggers->getItemTrigger('edit');
+
+    $this->assertSame($triggers->toData(), $triggers->toData());
+  }}

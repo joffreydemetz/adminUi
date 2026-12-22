@@ -37,7 +37,7 @@ class FiltersForm extends Form
   private string $listUrl = '';
   private string $csrfValue = '';
   private string $baseUrl = '/admin';
-  /** @var array{search:string, orderBy:string, limit:int} */
+  /** @var array<string,mixed> search, orderBy and limit (an int, or a numeric string from a session), plus the extra filters by field name */
   private array $state = ['search' => '', 'orderBy' => 'ordering ASC', 'limit' => 25];
   private bool $orderValid = true;
   /** @var array<string,array<string,string>> field name => (value => label) */
@@ -61,6 +61,16 @@ class FiltersForm extends Form
     return $this;
   }
 
+  /**
+   * What the form needs before init(): the component (the setFilters action
+   * is built from it here), the list URL and the CSRF token (posted back as
+   * hidden fields), the filter state (merged over search '', orderBy
+   * 'ordering ASC', limit 25), whether drag-reorder is on, and the extra
+   * selects.
+   *
+   * @param array<string,mixed>                $state         the session filter state
+   * @param array<string,array<string,string>> $filterOptions field name => (value => label)
+   */
   public function configure(string $component, string $listUrl, string $csrf, array $state, bool $orderValid = true, array $filterOptions = []): static
   {
     $this->component = $component;
@@ -83,6 +93,9 @@ class FiltersForm extends Form
     return $this;
   }
 
+  /**
+   * Add the search box; off unless called. Call it before init().
+   */
   public function withSearchbox(bool $withSearch = true): static
   {
     $this->withSearch = $withSearch;
@@ -90,6 +103,13 @@ class FiltersForm extends Form
     return $this;
   }
 
+  /**
+   * {@inheritDoc}
+   *
+   * Builds the search box (when on), the limit select (10, 25, 50, Tous = 0)
+   * and the extra selects, all prefixed `filter`, then the unprefixed hidden
+   * component, listUrl and _csrf fields. There is no `main` fieldset.
+   */
   protected function populate(): void
   {
     if ($this->withSearch) {
@@ -109,7 +129,7 @@ class FiltersForm extends Form
     $limit->withLabel(false);
     $limitField = new Select('limit');
     foreach ([10, 25, 50, 0] as $n) {
-      $limitField->addOption(new SelectFieldOption((string) $n, 0 === $n ? 'Tous' : (string) $n, $n === $this->state['limit']));
+      $limitField->addOption(new SelectFieldOption((string) $n, 0 === $n ? 'Tous' : (string) $n, $n === (int) $this->state['limit']));
     }
     $limit->setField($limitField);
     $limit->setValue((string) $this->state['limit']);
@@ -134,7 +154,7 @@ class FiltersForm extends Form
     }
 
     // Unprefixed hidden fields — read directly by the admin JS
-    // (input[name='component'], input[name='listUrl']) and CsrfMiddleware.
+    // (input[name='component'], input[name='listUrl']) and the site's CSRF check.
     foreach ([
       'component' => $this->component,
       'listUrl' => $this->listUrl,

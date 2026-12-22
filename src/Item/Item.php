@@ -13,7 +13,8 @@ use JDZ\Renderer\Element;
 use JDZ\Renderer\ElementsTrait;
 
 /**
- * Item represents a read-only detail view for admin previews.
+ * Item represents a read-only detail view for admin previews: titled
+ * sections of labelled fields. toData() gives the sections as `sections`.
  * 
  * @author Joffrey Demetz <joffrey.demetz@gmail.com>
  */
@@ -23,16 +24,27 @@ class Item extends Element
 
   protected string $renderer = 'item';
 
+  /**
+   * The name identifies the view; it is not part of the data.
+   */
   public function __construct(string $name)
   {
     $this->name = $name;
   }
 
+  /**
+   * The template name, `item`.
+   */
   public function getRenderer(): string
   {
     return $this->renderer;
   }
 
+  /**
+   * {@inheritDoc}
+   *
+   * Adds `sections`, the data of every section in position order.
+   */
   public function toData(): array
   {
     $data = parent::toData();
@@ -43,7 +55,7 @@ class Item extends Element
   }
 
   /**
-   * Add a section to this item
+   * Add a section to this item. Throws when a section of that name exists.
    */
   public function addSection(string $name, string $title = ''): ItemSection
   {
@@ -53,7 +65,7 @@ class Item extends Element
   }
 
   /**
-   * Get a section by name
+   * Get a section by name. Throws when there is none.
    */
   public function getSection(string $name): ItemSection
   {

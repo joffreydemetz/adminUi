@@ -32,6 +32,11 @@ final class IconPrefix
 {
   private static string $prefix = 'glyphicons glyphicons-';
 
+  /**
+   * Set the prefix every icon class starts with, block class included
+   * ('icon icon-'). It is global: set it before the first toolbar or list is
+   * built.
+   */
   public static function use(string $prefix): void
   {
     self::$prefix = $prefix;
