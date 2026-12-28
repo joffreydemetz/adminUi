@@ -7,6 +7,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace JDZ\AdminUi\List;
 
 use JDZ\Renderer\Element;
@@ -44,13 +46,14 @@ class Triggers extends Element
      * Add a trigger, or return the one already under that name: type and icon
      * are then ignored.
      *
-     * @param ?string $type      the trigger's kind, added as a CSS class; null or '' takes the name
-     * @param ?string $glyphicon an icon name ('edit', 'bin') painted through IconPrefix; null for none
+     * @param ?string $type the trigger's kind, added as a CSS class; null or '' takes the name
+     * @param ?string $icon an icon name ('edit', 'bin') painted through IconPrefix; null for none
      */
-    public function getItemTrigger(string $name, ?string $type = null, ?string $glyphicon = null): Trigger
+    public function getItemTrigger(string $name, ?string $type = null, ?string $icon = null): Trigger
     {
-        if ($this->hasElement($name)) {
-            return $this->getElement($name);
+        $trigger = $this->elements[$name] ?? null;
+        if ($trigger instanceof Trigger) {
+            return $trigger;
         }
 
         if (!$type) {
@@ -59,8 +62,8 @@ class Triggers extends Element
 
         $trigger = new Trigger($name);
         $trigger->setType($type);
-        if ($glyphicon) {
-            $trigger->setIcon(IconPrefix::for($glyphicon));
+        if ($icon) {
+            $trigger->setIcon(IconPrefix::for($icon));
         }
 
         $this->addElement($trigger);

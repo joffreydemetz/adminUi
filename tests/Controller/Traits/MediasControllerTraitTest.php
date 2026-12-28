@@ -7,6 +7,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace JDZ\AdminUi\Tests\Controller\Traits;
 
 use JDZ\AdminUi\Controller\PsrUploadedFileBridge;
@@ -283,14 +285,54 @@ class MediasControllerTraitTest extends TestCase
 
         $retemplated->selector($this->get(), new Response());
 
-        $this->assertSame(['views/medias/selector.twig'], $retemplated->views);
+        $this->assertSame(['library/selector.html.twig'], $retemplated->views);
     }
 
-    public function testTheMediaViewNamesDefaultToTheHistoricalOnes(): void
+    public function testTheMediaViewNamesDefaultToTheAdminViews(): void
     {
         $this->controller->selector($this->get(), new Response());
 
-        $this->assertSame(['views/admin/medias/selector.tmpl'], $this->controller->views);
+        $this->assertSame(['views/medias/selector.twig'], $this->controller->views);
+    }
+
+    /** The pages carry `<base href="<mediaBaseUrl()>/">`: a media URL climbs one level per segment. */
+    #[DataProvider('mediaUrlBases')]
+    public function testTheMediaUrlsClimbOutOfTheAdminPrefix(string $baseUrl, string $expected): void
+    {
+        $controller = new class ($this->root, $baseUrl) extends TestMediasController {
+            public function __construct(string $root, private string $prefix)
+            {
+                parent::__construct($root);
+            }
+
+            protected function mediaBaseUrl(): string
+            {
+                return $this->prefix;
+            }
+        };
+
+        $data = $this->json($controller->upload($this->upload('paysage.gif', 'image/gif', ['folder' => 'photos']), new Response()));
+
+        $this->assertSame($expected, $data['url']);
+    }
+
+    public static function mediaUrlBases(): array
+    {
+        return [
+            'one segment' => ['baseUrl' => '/nimda', 'expected' => '../media/photos/paysage.gif'],
+            'a trailing slash' => ['baseUrl' => '/nimda/', 'expected' => '../media/photos/paysage.gif'],
+            'two segments' => ['baseUrl' => '/bureau/gestion', 'expected' => '../../media/photos/paysage.gif'],
+            'the root of the site' => ['baseUrl' => '', 'expected' => 'media/photos/paysage.gif'],
+        ];
+    }
+
+    /** The folder the caller reloads into is the library's own spelling of it. */
+    public function testFolderCreateAnswersWithTheNormalisedFolder(): void
+    {
+        $data = $this->json($this->controller->folderCreate($this->post(['m' => ['parent' => '/photos//', 'folderName' => ' neuf ']]), new Response()));
+
+        $this->assertTrue($data['success'] ?? false, \json_encode($data));
+        $this->assertSame('photos/neuf', $data['folder']);
     }
 
     // -------------------------------------------------------------- upload --
@@ -464,7 +506,7 @@ class MediasControllerTraitTest extends TestCase
         $stats = $vData['stats'];
         unset($vData['toolbar'], $vData['stats']);
 
-        $this->assertSame('views/admin/medias/display.tmpl', $view);
+        $this->assertSame('views/medias/display.twig', $view);
         $this->assertSame([
             'component' => 'medias',
             'showFilterbar' => false,
@@ -532,7 +574,7 @@ class MediasControllerTraitTest extends TestCase
             'size' => 'sm',
         ], $data);
         $this->assertSame(
-            [['views/admin/medias/mkdir.tmpl', ['action' => '/admin/json/mediamanager/folder/create', 'csrf' => 'csrf-token']]],
+            [['views/medias/mkdir.twig', ['action' => '/admin/json/mediamanager/folder/create', 'csrf' => 'csrf-token']]],
             $this->controller->fragments,
         );
     }
@@ -555,7 +597,7 @@ class MediasControllerTraitTest extends TestCase
 
         $this->assertSame('MEDIAMANAGER_DIALOG_RENAME_FOLDER', $data['title']);
         $this->assertSame(
-            ['views/admin/medias/renamedir.tmpl', [
+            ['views/medias/renamedir.twig', [
                 'action' => '/admin/json/mediamanager/folder/rename',
                 'oldFolder' => 'photos/2026',
                 'oldName' => '2026',
@@ -573,7 +615,7 @@ class MediasControllerTraitTest extends TestCase
 
         $this->assertSame('MEDIAMANAGER_DIALOG_MOVE_FOLDER', $data['title']);
         $this->assertSame(
-            ['views/admin/medias/movedir.tmpl', [
+            ['views/medias/movedir.twig', [
                 'action' => '/admin/json/mediamanager/folder/move',
                 'oldFolder' => 'photos',
                 'oldName' => 'photos',
@@ -604,7 +646,7 @@ class MediasControllerTraitTest extends TestCase
 
         $this->assertSame(['MEDIAMANAGER_DIALOG_MOVE_FILE', false, true, 'sm'], [$data['title'], $data['noheader'], $data['closeIcon'], $data['size']]);
         $this->assertSame(
-            ['views/admin/medias/move.tmpl', [
+            ['views/medias/move.twig', [
                 'action' => '/admin/json/mediamanager/file/move',
                 'fileName' => 'une-photo.gif',
                 'oldFolder' => 'photos',

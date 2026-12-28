@@ -1,5 +1,25 @@
 # Changelog
 
+## 3.0.0 — 2026-12-28
+
+Requires PHP 8.5 (tested on 8.5 and 8.6), `jdz/htmlrenderer ^2.0`, `jdz/form ^2.0`, `jdz/data ^3.0`, `jdz/ui ^2.0` and, for the media manager, `jdz/mediamanager ^4.0`. Read [UPGRADE.md](UPGRADE.md) before moving from 2.x: **the templates print the icons themselves**.
+
+- **Fixed** — A request value sent as a list where one number is expected (`id[]=5`, `page[]=2`) read as 1: `edit` opened row 1, `save` and `apply` wrote over it, `changeorder` moved it. It is no row now, and a save is refused.
+- **Fixed** — `setFilters()` drops an extra filter sent as a list, like the three known ones, and `ListState::filter()` reads one as its default.
+- **Fixed** — A download whose name is not plain ASCII declares it as `filename*` (RFC 6266), with an ASCII `filename` beside it: the raw bytes were left to the browser to guess.
+- **Fixed** — `mediaPublicUrlBase()` climbs as many levels as `mediaBaseUrl()` has: an admin served from `/a/b` got `../media/`, one level short.
+- **Fixed** — The folder `folderCreate()` answers with is the library's own spelling (`photos//2026` came back as sent).
+- **Fixed** — `AdminToolbar` leaves out the useless dividers by the order shown, not the order added, and keeps them in the toolbar: a button added after a first `toData()` had lost its divider.
+- **Fixed** — `FormView::setPanelState()` leaves the other panels computed: they were all closed.
+- **Fixed** — `ItemField::setType()`, and `Column::setType()` / `Trigger::setType()` after a first `toData()`, no longer leave the class of the old type.
+- **Fixed** — `ItemActions::addButton()` gives a variant its `btn` class as well.
+- **Changed** — `icon` and `text` are apart in the data of every button, trigger and toolbar button.
+- **Changed** — `adminViewName()` and `mediaView()` default to `views/<name>.twig` and `views/medias/<name>.twig`.
+- **Changed** — `Filterbar` is `final readonly`; `ListState` and `SaveResult` are `readonly`. The seven setters that had no return type declare `static`. `$glyphicon` is named `$icon`, and `$size` `$width`.
+- **Changed** — `getItemTrigger()`, `getItemAction()`, `getToolbarButton()` and `createColumn()` throw when the name belongs to an element of another kind (it was a `TypeError`), and `getSection()` / `getField()` say it is not found.
+- **Removed** — the alias traits of `Controller\`, `idsFromQuery()`, `Form\FormActions`, `ValueObject\ModalChrome` and `Filterbar::fromLegacyArray()`, all deprecated in 2.x.
+- `strict_types` in every file. PHPUnit 13. The upgrade notes of 2.0.0 to 2.4.0 moved from the README to UPGRADE.md.
+
 ## 2.4.0 — 2026-12-22
 
 PHP 8.2 to 8.6 compatibility; still `php >=8.2`. Read [UPGRADE.md](UPGRADE.md) for what 3.0.0 changes.
@@ -22,7 +42,7 @@ PHP 8.2 to 8.6 compatibility; still `php >=8.2`. Read [UPGRADE.md](UPGRADE.md) f
 
 ## 2.3.0
 
-- **Security (S1)**: publish, unpublish, trash and the media folder / file delete, protect and unprotect take their input from the POST body, so the site's CSRF check covers them and a followed link changes nothing; `changeorder` dropped its GET fallback. The trait's toolbar buttons carry `data-method="post"`; `idsFromBody()` added, `idsFromQuery()` deprecated. Sites flip the routes and rebuild the admin bundle — see *Upgrading to 2.3.0* in the README.
+- **Security (S1)**: publish, unpublish, trash and the media folder / file delete, protect and unprotect take their input from the POST body, so the site's CSRF check covers them and a followed link changes nothing; `changeorder` dropped its GET fallback. The trait's toolbar buttons carry `data-method="post"`; `idsFromBody()` added, `idsFromQuery()` deprecated. Sites flip the routes and rebuild the admin bundle — see [UPGRADE.md](UPGRADE.md).
 
 ## 2.2.2
 
@@ -38,8 +58,8 @@ PHP 8.2 to 8.6 compatibility; still `php >=8.2`. Read [UPGRADE.md](UPGRADE.md) f
 
 ## 2.1.0
 
-- Template names come from the site: `adminViewName()` / `mediaView()` hooks (see *Upgrading to 2.1.0* in the README).
+- Template names come from the site: `adminViewName()` / `mediaView()` hooks (see [UPGRADE.md](UPGRADE.md)).
 
 ## 2.0.0
 
-- Controller traits move to `Controller\Traits\`; the admin path is a hook, `adminBaseUrl()` / `mediaBaseUrl()` defaulting to `/admin` (see *Upgrading to 2.0.0* in the README).
+- Controller traits move to `Controller\Traits\`; the admin path is a hook, `adminBaseUrl()` / `mediaBaseUrl()` defaulting to `/admin` (see [UPGRADE.md](UPGRADE.md)).

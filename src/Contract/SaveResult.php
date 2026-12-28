@@ -21,22 +21,22 @@ namespace JDZ\AdminUi\Contract;
  *
  * @author Joffrey Demetz <joffrey.demetz@gmail.com>
  */
-final class SaveResult
+final readonly class SaveResult
 {
     /**
      * @param array<string,string> $errors field name => message, `_` for the whole form
      */
     private function __construct(
-        public readonly array $errors,
-        public readonly ?int $id,
+        public array $errors,
+        public ?int $id,
     ) {}
 
     /**
      * A save that went through, with the id of the row created or edited.
      */
-    public static function ok(int $id): static
+    public static function ok(int $id): self
     {
-        return new static([], $id);
+        return new self([], $id);
     }
 
     /**
@@ -44,9 +44,9 @@ final class SaveResult
      *
      * @param array<string,string> $errors field name => message, `_` for the whole form
      */
-    public static function fail(array $errors, ?int $id = null): static
+    public static function fail(array $errors, ?int $id = null): self
     {
-        return new static($errors, $id);
+        return new self($errors, $id);
     }
 
     /**

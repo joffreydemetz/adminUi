@@ -7,6 +7,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace JDZ\AdminUi\Item;
 
 use JDZ\Renderer\Element;
@@ -43,8 +45,7 @@ class ItemField extends Element
     public const TYPE_STRING = 'string';
 
     /**
-     * The type and the name are added as CSS classes here, once: setType()
-     * changes the type in the data, not the class.
+     * The type and the name are added as CSS classes.
      *
      * @param string $type  one of the TYPE_* constants
      * @param mixed  $value handed to the view as is
@@ -95,10 +96,13 @@ class ItemField extends Element
     }
 
     /**
-     * The type in the data; the CSS class the constructor added stays.
+     * Change the type, in the data and as a CSS class.
      */
     public function setType(string $type): static
     {
+        // the name is a class too, and can be the same word as the old type
+        $this->removeStyle($this->type);
+        $this->addStyles([$type, $this->name]);
         $this->type = $type;
         return $this;
     }

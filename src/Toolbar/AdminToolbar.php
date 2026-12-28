@@ -7,6 +7,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace JDZ\AdminUi\Toolbar;
 
 use JDZ\AdminUi\IconPrefix;
@@ -36,7 +38,7 @@ class AdminToolbar extends Toolbar
     /**
      * The heading the toolbar shows.
      */
-    public function setTitle(string $title)
+    public function setTitle(string $title): static
     {
         $this->title = $title;
         return $this;
@@ -46,7 +48,7 @@ class AdminToolbar extends Toolbar
      * Shown with the title: AdminControllerTrait puts the row count `(12)`
      * there on a list, Nouveau / Modifier on a form.
      */
-    public function setSubtitle(string $subtitle)
+    public function setSubtitle(string $subtitle): static
     {
         $this->subtitle = $subtitle;
         return $this;
@@ -55,36 +57,29 @@ class AdminToolbar extends Toolbar
     /**
      * {@inheritDoc}
      *
-     * Adds `title` and `subtitle`. The dividers left at either end or next to
-     * another divider are first removed from the toolbar, for good.
+     * Adds `title` and `subtitle`. The dividers that would show at either end
+     * or next to another divider are left out of `buttons`.
      */
     public function toData(): array
     {
-        // Drop dangling dividers — leading, trailing and doubled ones. Dividers
-        // are declared around contextual buttons (beforePublish, beforeTrash, ...)
-        // that may not have been added. The walk follows the order the buttons
-        // were added in, not their position.
-        $prevWasDivider = true;
-        $lastDividerKey = null;
-        foreach ($this->elements as $key => $button) {
-            if ('divider' === $button->getType()) {
-                if ($prevWasDivider) {
-                    $this->removeElement($key);
-                    continue;
-                }
-                $prevWasDivider = true;
-                $lastDividerKey = $key;
-            } else {
-                $prevWasDivider = false;
-                $lastDividerKey = null;
-            }
-        }
-        if (null !== $lastDividerKey) {
-            $this->removeElement($lastDividerKey);
-        }
-
         $data = parent::toData();
 
+        // dividers are declared around contextual buttons (beforePublish,
+        // beforeTrash...) that may not have been added
+        $buttons = [];
+        $afterDivider = true;
+        foreach ($data['buttons'] as $button) {
+            $isDivider = 'divider' === ($button['type'] ?? '');
+            if (!$isDivider || !$afterDivider) {
+                $buttons[] = $button;
+            }
+            $afterDivider = $isDivider;
+        }
+        if ($afterDivider) {
+            \array_pop($buttons);
+        }
+
+        $data['buttons'] = $buttons;
         $data['title'] = $this->title;
         $data['subtitle'] = $this->subtitle;
 
@@ -96,13 +91,14 @@ class AdminToolbar extends Toolbar
      * icon are then ignored. A `divider` is a `span` classed `divider` instead
      * of `btn`.
      *
-     * @param ?string $type      the kind of button (see ToolbarButton::setType()); null or '' takes the name
-     * @param ?string $glyphicon an icon name ('plus', 'bin') painted through IconPrefix; null for none
+     * @param ?string $type the kind of button (see ToolbarButton::setType()); null or '' takes the name
+     * @param ?string $icon an icon name ('plus', 'bin') painted through IconPrefix; null for none
      */
-    public function getToolbarButton(string $name, ?string $type = null, ?string $glyphicon = null): ToolbarButton
+    public function getToolbarButton(string $name, ?string $type = null, ?string $icon = null): ToolbarButton
     {
-        if ($this->hasElement($name)) {
-            return $this->getElement($name);
+        $button = $this->elements[$name] ?? null;
+        if ($button instanceof ToolbarButton) {
+            return $button;
         }
 
         if (!$type) {
@@ -110,11 +106,10 @@ class AdminToolbar extends Toolbar
         }
 
         $button = new ToolbarButton($name);
-        $button->setTag('a');
         $button->setType($type);
 
-        if ($glyphicon) {
-            $button->setIcon(IconPrefix::for($glyphicon));
+        if ($icon) {
+            $button->setIcon(IconPrefix::for($icon));
         }
 
         if ('divider' === $type) {

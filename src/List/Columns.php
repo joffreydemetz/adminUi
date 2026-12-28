@@ -7,6 +7,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace JDZ\AdminUi\List;
 
 use JDZ\Renderer\Element;
@@ -55,19 +57,20 @@ class Columns extends Element
      * @param string $type   the cell type the view switches on, also a CSS class; '' takes the name
      * @param string $title  the header text
      * @param bool   $hidden flagged `hidden` in the column's data
-     * @param string $size   a raw CSS width ('60px', '10%'), written as style="width:…"; '' for none
+     * @param string $width  a raw CSS width ('60px', '10%'), written as style="width:…"; '' for none
      */
-    public function createColumn(string $name, string $type = '', string $title = '', bool $hidden = false, string $size = ''): Column
+    public function createColumn(string $name, string $type = '', string $title = '', bool $hidden = false, string $width = ''): Column
     {
-        if ($this->hasElement($name)) {
-            return $this->getElement($name);
+        $column = $this->elements[$name] ?? null;
+        if ($column instanceof Column) {
+            return $column;
         }
 
         if ('' === $type) {
             $type = $name;
         }
 
-        $column = new Column($name, $type, $title, $hidden, $size);
+        $column = new Column($name, $type, $title, $hidden, $width);
         $this->addElement($column);
 
         return $column;

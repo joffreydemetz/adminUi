@@ -7,6 +7,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace JDZ\AdminUi\Item;
 
 use JDZ\Renderer\Element;
@@ -23,15 +25,12 @@ class ItemSection extends Element
 
     protected string $renderer = 'item.section';
 
-    private string $title = '';
-
     /**
      * @param string $title the heading shown above the fields; '' for none
      */
-    public function __construct(string $name, string $title = '')
+    public function __construct(string $name, private string $title = '')
     {
         $this->name = $name;
-        $this->title = $title;
     }
 
     /**
@@ -91,7 +90,12 @@ class ItemSection extends Element
      */
     public function getField(string $name): ItemField
     {
-        return $this->getElement($name);
+        $field = $this->getElement($name);
+        if (!$field instanceof ItemField) {
+            throw new \OutOfBoundsException('Field ' . $name . ' not found');
+        }
+
+        return $field;
     }
 
     /**

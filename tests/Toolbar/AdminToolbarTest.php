@@ -7,6 +7,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace JDZ\AdminUi\Tests\Toolbar;
 
 use JDZ\AdminUi\Toolbar\AdminToolbar;
@@ -99,7 +101,8 @@ class AdminToolbarTest extends TestCase
             'position' => 1,
             'name' => 'publish',
             'tag' => 'a',
-            'text' => '<span class="glyphicons glyphicons-ok"></span> ',
+            'icon' => 'glyphicons glyphicons-ok',
+            'text' => '',
             'type' => 'selection',
         ], $toolbar->toData()['buttons'][0]);
     }
@@ -117,6 +120,7 @@ class AdminToolbarTest extends TestCase
             'position' => 2,
             'name' => 'beforeTrash',
             'tag' => 'span',
+            'icon' => '',
             'text' => '',
             'type' => 'divider',
         ], $toolbar->toData()['buttons'][1]);
@@ -156,6 +160,7 @@ class AdminToolbarTest extends TestCase
                     'position' => 1,
                     'name' => 'save',
                     'tag' => 'a',
+                    'icon' => '',
                     'text' => '',
                     'type' => 'save',
                 ],
@@ -184,5 +189,31 @@ class AdminToolbarTest extends TestCase
         $toolbar->getToolbarButton('afterTrash', 'divider');
 
         $this->assertSame($toolbar->toData(), $toolbar->toData());
+    }
+
+    /** The clean-up follows the display order: a divider moved first used to stay. */
+    public function testADividerMovedToTheFrontIsLeftOut(): void
+    {
+        $toolbar = new AdminToolbar('t');
+        $toolbar->getToolbarButton('add');
+        $toolbar->getToolbarButton('sep', 'divider');
+        $toolbar->getToolbarButton('trash');
+        $toolbar->setElementPosition('sep', 'first');
+
+        $this->assertSame(['add', 'trash'], array_column($toolbar->toData()['buttons'], 'name'));
+    }
+
+    /** It is a rendering rule: the toolbar keeps its dividers, for the buttons still to come. */
+    public function testADividerLeftOutComesBackWithTheButtonsAroundIt(): void
+    {
+        $toolbar = new AdminToolbar('t');
+        $toolbar->getToolbarButton('add');
+        $toolbar->getToolbarButton('sep', 'divider');
+
+        $this->assertSame(['add'], array_column($toolbar->toData()['buttons'], 'name'));
+
+        $toolbar->getToolbarButton('trash');
+
+        $this->assertSame(['add', 'sep', 'trash'], array_column($toolbar->toData()['buttons'], 'name'));
     }
 }

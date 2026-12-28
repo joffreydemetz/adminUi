@@ -7,6 +7,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace JDZ\AdminUi\Tests\List;
 
 use JDZ\AdminUi\List\ItemActions;
@@ -34,7 +36,8 @@ class ItemActionsTest extends TestCase
                     'position' => 1,
                     'name' => 'edit',
                     'tag' => 'a',
-                    'text' => '<span class="glyphicons glyphicons-pencil"></span> Modifier',
+                    'icon' => 'glyphicons glyphicons-pencil',
+                    'text' => 'Modifier',
                 ],
             ],
         ], $actions->toData());
@@ -68,8 +71,8 @@ class ItemActionsTest extends TestCase
 
         $buttons = $actions->toData()['buttons'];
 
-        $this->assertSame(['class' => 'btn-success', 'href' => '#'], $buttons[0]['attrs']);
-        $this->assertSame('<span class="glyphicons glyphicons-ok"></span> ', $buttons[0]['text']);
+        $this->assertSame(['class' => 'btn btn-success', 'href' => '#'], $buttons[0]['attrs']);
+        $this->assertSame('glyphicons glyphicons-ok', $buttons[0]['icon']);
         $this->assertSame(['href' => '#'], $buttons[1]['attrs']);
         $this->assertSame('', $buttons[1]['text']);
     }
@@ -83,5 +86,12 @@ class ItemActionsTest extends TestCase
         $this->expectExceptionMessage('Element save already exists');
 
         $actions->addButton('save');
+    }
+
+    public function testAnItemActionCanLoseItsVariant(): void
+    {
+        $button = (new ItemActions())->getItemAction('edit', '/a', 'danger')->removeStyle('btn-danger');
+
+        $this->assertSame('btn', $button->toData()['attrs']['class']);
     }
 }

@@ -26,7 +26,7 @@ use Symfony\Component\HttpFoundation\File\UploadedFile;
  *   the browser declared, which is attacker-controlled ; a `.php` payload
  *   announcing `image/png` must not walk through the extension whitelist. The
  *   declared mime is used only when the bytes give nothing (see detectMime()).
- *   jdz/mediamanager 3.1's uploader also reads the mime off the bytes itself.
+ *   jdz/mediamanager's uploader also reads the mime off the bytes itself.
  * - `test` mode is turned on whenever the temporary file is not a genuine PHP
  *   upload (a spooled stream, a test harness), because `UploadedFile::move()`
  *   otherwise insists on `move_uploaded_file()` and would refuse the file.

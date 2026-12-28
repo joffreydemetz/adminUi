@@ -7,6 +7,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace JDZ\AdminUi\Form;
 
 use JDZ\Form\Contract\FormInterface;
@@ -74,49 +76,36 @@ class FormView extends Element
      */
     public function computePanelStates(): static
     {
-        return $this->computePanelStatesFrom($this->requireForm('computePanelStates')->toData());
-    }
-
-    /**
-     * The panel states of an already serialised form.
-     */
-    private function computePanelStatesFrom(array $formData): static
-    {
-        $fieldsets = $formData['fieldsets'] ?? [];
-
-        $firstLabeledIndex = null;
-        $hasLabeled = false;
-
-        foreach ($fieldsets as $index => $fieldset) {
-            if (!empty($fieldset['label'])) {
-                $hasLabeled = true;
-                if ($firstLabeledIndex === null) {
-                    $firstLabeledIndex = $index;
-                }
-            }
-        }
-
-        $this->panelStates = [];
-        foreach ($fieldsets as $index => $fieldset) {
-            if (empty($fieldset['label'])) {
-                // Unlabeled fieldsets are always "force" (open)
-                $this->panelStates[$fieldset['name']] = 'force';
-            } elseif ($index === $firstLabeledIndex) {
-                // First labeled fieldset is "active" (open)
-                $this->panelStates[$fieldset['name']] = 'active';
-            } else {
-                // Other labeled fieldsets are "closed" (collapsed)
-                $this->panelStates[$fieldset['name']] = 'closed';
-            }
-        }
+        $this->panelStates = $this->defaultPanelStates($this->requireForm('computePanelStates')->toData()['fieldsets'] ?? []);
 
         return $this;
     }
 
     /**
+     * @param iterable<array<string,mixed>> $fieldsets the fieldsets of a serialised form
+     *
+     * @return array<string,string> fieldset name => state
+     */
+    private function defaultPanelStates(iterable $fieldsets): array
+    {
+        $states = [];
+        $labelled = 'active';
+
+        foreach ($fieldsets as $fieldset) {
+            if (empty($fieldset['label'])) {
+                $states[$fieldset['name']] = 'force';
+            } else {
+                $states[$fieldset['name']] = $labelled;
+                $labelled = 'closed';
+            }
+        }
+
+        return $states;
+    }
+
+    /**
      * Set panel state for a specific fieldset ('force', 'active' or 'closed').
-     * Once any state is set, toData() computes none: a fieldset left without
-     * one is 'closed'.
+     * toData() computes the state of the others, as computePanelStates() does.
      */
     public function setPanelState(string $fieldsetName, string $state): static
     {
@@ -146,8 +135,8 @@ class FormView extends Element
      * {@inheritDoc}
      *
      * Adds `form`, the wrapped form's data, and `panels`: name, label,
-     * description and state of each fieldset. The states are computed on the
-     * first call when none is set, and kept.
+     * description and state of each fieldset. A state that is not set is
+     * computed, and kept.
      *
      * @throws \LogicException when setForm() was never called
      */
@@ -157,34 +146,20 @@ class FormView extends Element
 
         // the form is serialised once: the panels read the same data
         $data['form'] = $this->requireForm('toData')->toData();
-        $data['panels'] = $this->computePanelStatesForData($data['form']);
+        $fieldsets = $data['form']['fieldsets'] ?? [];
+        $this->panelStates += $this->defaultPanelStates($fieldsets);
 
-        return $data;
-    }
-
-    /**
-     * Compute panel states for the toData output: the states are computed first
-     * when none is set.
-     */
-    private function computePanelStatesForData(array $formData): array
-    {
-        if (empty($this->panelStates)) {
-            $this->computePanelStatesFrom($formData);
-        }
-
-        $fieldsets = $formData['fieldsets'] ?? [];
-        $panels = [];
-
+        $data['panels'] = [];
         foreach ($fieldsets as $fieldset) {
-            $panels[] = [
+            $data['panels'][] = [
                 'name' => $fieldset['name'],
                 'label' => $fieldset['label'] ?? '',
                 'description' => $fieldset['description'] ?? '',
-                'state' => $this->panelStates[$fieldset['name']] ?? 'closed',
+                'state' => $this->panelStates[$fieldset['name']],
             ];
         }
 
-        return $panels;
+        return $data;
     }
 
     /**

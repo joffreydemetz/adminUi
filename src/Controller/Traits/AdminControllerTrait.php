@@ -101,7 +101,7 @@ trait AdminControllerTrait
     /**
      * Store the posted filter[...] values in the session. `search` arrives as a
      * string, `limit` as a count of rows and `orderBy` as a string, or not at all
-     * when the posted value had the wrong shape; the other keys come as given:
+     * when the posted value had the wrong shape; the other keys hold one value:
      * keeping only the known ones, and their valid values, is the site's.
      */
     abstract protected function adminFiltersSet(string $component, array $filter): void;
@@ -124,7 +124,7 @@ trait AdminControllerTrait
 
         $total = $this->service()->count(ListState::fromFilters($state));
         $pages = $limit > 0 ? \max(1, (int) \ceil($total / $limit)) : 1;
-        $page = \max(1, \min($pages, (int) ($request->getQueryParams()['page'] ?? 1)));
+        $page = \max(1, \min($pages, $this->adminNumber($request->getQueryParams()['page'] ?? 1)));
         $offset = $limit > 0 ? ($page - 1) * $limit : 0;
 
         $orderValid = $this->orderingValid($state);
@@ -165,7 +165,7 @@ trait AdminControllerTrait
     /** GET {component}/edit/?id= — the form of one row; an unknown id flashes notFound and redirects to the list. */
     public function edit(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
-        $id = (int) ($request->getQueryParams()['id'] ?? 0);
+        $id = $this->adminNumber($request->getQueryParams()['id'] ?? 0);
         $item = $id > 0 ? $this->service()->find($id) : null;
         if (!$item) {
             $this->adminFlash($this->adminText('notFound'), 'error');
@@ -237,8 +237,8 @@ trait AdminControllerTrait
     public function changeorder(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
         $q = (array) $request->getParsedBody();
-        $id = (int) ($q['id'] ?? 0);
-        $newValue = (int) ($q['newValue'] ?? 0);
+        $id = $this->adminNumber($q['id'] ?? 0);
+        $newValue = $this->adminNumber($q['newValue'] ?? 0);
         if ($id > 0 && $newValue > 0) {
             $this->service()->moveOrdering($id, $newValue);
         }
@@ -257,9 +257,9 @@ trait AdminControllerTrait
 
     /**
      * The three filter keys the trait reads, typed: `search` and `orderBy` as
-     * strings, `limit` as a count of rows (0 = all). A value of the wrong shape
-     * (an array, a limit that is not a number) is dropped; the other keys pass
-     * as given.
+     * strings, `limit` as a count of rows (0 = all). The other keys are the extra
+     * selects, one value each. A value of the wrong shape (a list, a limit that
+     * is not a number) is dropped.
      */
     private function adminFilterValues(array $filter): array
     {
@@ -281,7 +281,16 @@ trait AdminControllerTrait
             }
         }
 
-        return $filter;
+        return \array_filter($filter, static fn(mixed $value): bool => null === $value || \is_scalar($value));
+    }
+
+    /**
+     * A row id, a position or a page number read from the request: 0 for a list
+     * (`id[]=5`), which PHP casts to 1.
+     */
+    private function adminNumber(mixed $value): int
+    {
+        return \is_scalar($value) ? (int) $value : 0;
     }
 
     /** POST /admin/json/{c}/resetFilters/ — forget the filter state; {success:true}. */
@@ -304,16 +313,15 @@ trait AdminControllerTrait
      * Where the shared admin screens live, as this site names them.
      *
      * The package renders `items` and `item`; it does not get to decide the
-     * folder or the extension they sit under. A site whose templates are
-     * `templates/admin/views/<name>.twig` overrides this once, in its own
-     * abstract admin controller. The default is the historical name, so a
-     * consumer that overrides nothing keeps rendering what it always did.
+     * folder or the extension they sit under. The default is
+     * `views/<name>.twig`, in the admin's template folder; a site that keeps
+     * them elsewhere overrides this once, in its own abstract admin controller.
      *
      * @see MediasControllerTrait::mediaView() the same seam for the library
      */
     protected function adminViewName(string $name): string
     {
-        return 'views/admin/' . $name . '.tmpl';
+        return 'views/' . $name . '.twig';
     }
 
     /**
@@ -576,12 +584,19 @@ trait AdminControllerTrait
      * Hand the posted body to the service. A failure flashes its messages and
      * re-renders the form with the posted values and a 422; a success flashes
      * saved or created and redirects to the row's form ($stay) or the list.
-     * The row id is the body's `id`, none or 0 for a new row.
+     * The row id is the body's `id`, none or 0 for a new row; a list (`id[]=5`)
+     * flashes notFound and saves nothing.
      */
     protected function handleSave(ServerRequestInterface $request, ResponseInterface $response, bool $stay): ResponseInterface
     {
         $data = (array) $request->getParsedBody();
-        $id = ((int) ($data['id'] ?? 0)) ?: null;
+        if (\is_array($data['id'] ?? null)) {
+            $this->adminFlash($this->adminText('notFound'), 'error');
+
+            return $this->redirect($response, $this->listUrl());
+        }
+
+        $id = $this->adminNumber($data['id'] ?? 0) ?: null;
 
         $result = $this->service()->save($data, $id);
 
@@ -657,18 +672,6 @@ trait AdminControllerTrait
         $ids = \array_filter(\array_map('intval', \explode(',', $raw)), static fn(int $id): bool => $id > 0);
 
         return \array_values(\array_unique($ids));
-    }
-
-    /**
-     * The ids of a `?id=1,2,3` query string. No task reads it since 2.3.0.
-     *
-     * @deprecated since 2.3.0, removed in 3.0.0: the tasks read idsFromBody()
-     */
-    protected function idsFromQuery(ServerRequestInterface $request): array
-    {
-        $raw = $request->getQueryParams()['id'] ?? '';
-
-        return \is_string($raw) ? \array_values(\array_filter(\array_map('intval', \explode(',', $raw)))) : [];
     }
 
     /** The component's list URL, where most tasks redirect. */

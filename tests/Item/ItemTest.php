@@ -7,11 +7,14 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace JDZ\AdminUi\Tests\Item;
 
 use JDZ\AdminUi\Item\Item;
 use JDZ\AdminUi\Item\ItemSection;
 use JDZ\AdminUi\Item\ItemField;
+use JDZ\Renderer\Button;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -158,5 +161,44 @@ class ItemTest extends TestCase
     {
         $this->assertArrayNotHasKey('hidden', (new ItemField('f', ItemField::TYPE_TEXT, 'F', ''))->toData());
         $this->assertArrayNotHasKey('hidden', (new ItemField('f', ItemField::TYPE_TEXT, 'F', ''))->withEmptyHidden(false)->toData());
+    }
+
+    /** setType() left the class of the old type on the field. */
+    public function testChangingTheTypeChangesItsClass(): void
+    {
+        $field = (new ItemField('mobile', ItemField::TYPE_TEXT, 'Mobile'))->addStyle('wide')->setType(ItemField::TYPE_PHONE);
+        $classes = explode(' ', $field->toData()['attrs']['class']);
+        sort($classes);
+
+        $this->assertSame(['mobile', 'phone', 'wide'], $classes);
+    }
+
+    public function testAFieldNamedLikeItsOldTypeKeepsItsName(): void
+    {
+        $field = (new ItemField('phone', ItemField::TYPE_PHONE, 'Téléphone'))->setType(ItemField::TYPE_TEXT);
+
+        $this->assertSame('text phone', $field->toData()['attrs']['class']);
+    }
+
+    public function testAnElementThatIsNoSectionIsNotOne(): void
+    {
+        $item = new Item('preview');
+        $item->addElement(new Button('general'));
+
+        $this->expectException(\OutOfBoundsException::class);
+        $this->expectExceptionMessage('Section general not found');
+
+        $item->getSection('general');
+    }
+
+    public function testAnElementThatIsNoFieldIsNotOne(): void
+    {
+        $section = (new Item('preview'))->addSection('general');
+        $section->addElement(new Button('email'));
+
+        $this->expectException(\OutOfBoundsException::class);
+        $this->expectExceptionMessage('Field email not found');
+
+        $section->getField('email');
     }
 }

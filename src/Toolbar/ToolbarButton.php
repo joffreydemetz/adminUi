@@ -7,6 +7,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace JDZ\AdminUi\Toolbar;
 
 use JDZ\Renderer\Button;
@@ -20,8 +22,11 @@ use JDZ\Renderer\Button;
  */
 class ToolbarButton extends Button
 {
+    /** A divider is a `span`: a separator, not a link. */
+    protected const array TAGS = ['a', 'button', 'span'];
+
     protected string $renderer = 'toolbar.button';
-    private string $type = '';
+    private string $type;
 
     /**
      * The type starts as the name.
@@ -31,11 +36,8 @@ class ToolbarButton extends Button
         parent::__construct($name);
 
         $this->addStyle('btn');
-        $this->addDataAttr('task', $this->name);
-
-        if ('' === $this->type) {
-            $this->type = $this->name;
-        }
+        $this->addDataAttr('task', $name);
+        $this->type = $name;
     }
 
     /**
@@ -51,7 +53,7 @@ class ToolbarButton extends Button
      * acts on the checked rows (AdminControllerTrait). It does not change
      * data-task.
      */
-    public function setType(string $type)
+    public function setType(string $type): static
     {
         $this->type = $type;
         return $this;
@@ -71,20 +73,5 @@ class ToolbarButton extends Button
         }
 
         return $data;
-    }
-
-    /**
-     * {@inheritDoc}
-     *
-     * A divider `span` skips the checks.
-     */
-    protected function validate(): void
-    {
-        // divider strip separators render as <span class="divider"> — no link semantics
-        if ('divider' === $this->type && 'span' === $this->tag) {
-            return;
-        }
-
-        parent::validate();
     }
 }

@@ -39,7 +39,6 @@ class FiltersForm extends Form
     private string $baseUrl = '/admin';
     /** @var array<string,mixed> search, orderBy and limit (an int, or a numeric string from a session), plus the extra filters by field name */
     private array $state = ['search' => '', 'orderBy' => 'ordering ASC', 'limit' => 25];
-    private bool $orderValid = true;
     /** @var array<string,array<string,string>> field name => (value => label) */
     private array $filterOptions = [];
 
@@ -77,7 +76,6 @@ class FiltersForm extends Form
         $this->listUrl = $listUrl;
         $this->csrfValue = $csrf;
         $this->state = $state + $this->state;
-        $this->orderValid = $orderValid;
         $this->filterOptions = $filterOptions;
 
         $this->setAction($this->baseUrl . '/json/' . $component . '/setFilters/');

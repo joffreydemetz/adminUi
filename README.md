@@ -16,18 +16,16 @@ composer require jdz/adminui
 
 ## Requirements
 
-- PHP >= 8.2, tested on 8.2 to 8.6 (3.0.0 will require 8.5: see [UPGRADE.md](UPGRADE.md))
-- [`jdz/htmlrenderer`](https://jdz.joffreydemetz.com/htmlrenderer) ^1.0.5
-- [`jdz/data`](https://jdz.joffreydemetz.com/data) ^2.0.1
-- [`jdz/form`](https://jdz.joffreydemetz.com/form) ^1.3
-- [`jdz/ui`](https://jdz.joffreydemetz.com/ui) ^1.0
+- PHP >= 8.5, tested on 8.5 and 8.6 (on PHP 8.2 to 8.4, use `^2.4`)
+- [`jdz/htmlrenderer`](https://jdz.joffreydemetz.com/htmlrenderer) ^2.0
+- [`jdz/data`](https://jdz.joffreydemetz.com/data) ^3.0
+- [`jdz/form`](https://jdz.joffreydemetz.com/form) ^2.0
+- [`jdz/ui`](https://jdz.joffreydemetz.com/ui) ^2.0
 - `psr/http-message` ^1.1 || ^2.0
 
-Suggested, only for `MediasControllerTrait`: `jdz/mediamanager` ^3.1 (the media
-library engine it drives; 3.1 refuses a NUL byte in a path, which PHP 8.6 file
-functions throw on), `symfony/http-foundation` ^7.4.27 (the uploaded-file type
-`jdz/mediamanager` speaks) and `ext-fileinfo` (the upload's mime is read from
-its bytes).
+Suggested, only for `MediasControllerTrait`: `jdz/mediamanager` ^4.0, the media
+library engine it drives. It installs `symfony/http-foundation`, whose
+uploaded-file type it speaks.
 
 ## Contents
 
@@ -36,11 +34,11 @@ its bytes).
 | `JDZ\AdminUi\List` | `Columns`, `Column`, `Triggers`, `Trigger`, `ItemActions`, `Row`, `RowInterface` |
 | `JDZ\AdminUi\Toolbar` | `Toolbar`, `ToolbarButton`, `AdminToolbar` |
 | `JDZ\AdminUi\Item` | `Item`, `ItemSection`, `ItemField`, `ItemTable` — read-only detail views |
-| `JDZ\AdminUi\Form` | `FormView` (wraps a [`jdz/form`](https://jdz.joffreydemetz.com/form) form with fieldset panel states), `FiltersForm` (the list filterbar form, see below); `FormActions` (deprecated, removed in 3.0.0) |
-| `JDZ\AdminUi\ValueObject` | `Filterbar`; `ModalChrome` (deprecated, removed in 3.0.0) |
+| `JDZ\AdminUi\Form` | `FormView` (wraps a [`jdz/form`](https://jdz.joffreydemetz.com/form) form with fieldset panel states), `FiltersForm` (the list filterbar form, see below) |
+| `JDZ\AdminUi\ValueObject` | `Filterbar` |
 | `JDZ\AdminUi\Contract` | `AdminServiceInterface`, `ListState`, `SaveResult` — what an entity admin asks of the app |
 | `JDZ\AdminUi\Controller\Traits` | `AdminControllerTrait` — the shared entity admin; `MediasControllerTrait` — the shared media manager (both opt-in, see below) |
-| `JDZ\AdminUi\Controller` | `PsrUploadedFileBridge` — the PSR-7 → HttpFoundation uploaded-file adapter the media manager needs; `AdminControllerTrait`, `MediasControllerTrait` — deprecated aliases of the `Traits\` ones (see Upgrading to 2.0.0) |
+| `JDZ\AdminUi\Controller` | `PsrUploadedFileBridge` — the PSR-7 → HttpFoundation uploaded-file adapter the media manager needs |
 | `JDZ\AdminUi\Html` | `Image` — the [`jdz/ui`](https://jdz.joffreydemetz.com/ui) image renderer (`extends \JDZ\Ui\Html\Image`), exposed under the AdminUi namespace for list thumbnails and previews |
 | `JDZ\AdminUi` | `IconPrefix` — which icon vocabulary the toolbars and triggers paint (see below) |
 
@@ -54,83 +52,6 @@ The one exception is `JDZ\AdminUi\Controller\` — shared admin *behaviour*, for
 the screens where six back offices would otherwise grow six copies of the same
 file. It is opt-in: nothing else in the package touches HTTP, and the extra
 dependencies are `suggest`ed rather than required.
-
-## Upgrading to 2.4.0
-
-Nothing breaks. `FormActions`, `ModalChrome` and `Filterbar::fromLegacyArray()`
-are deprecated: nothing in the sites uses them, and 3.0.0 removes them with the
-rest of [UPGRADE.md](UPGRADE.md). The lowest versions of jdz/htmlrenderer,
-jdz/data and jdz/form allowed go up to what adminUi already used
-(`composer update jdz/adminui -W` takes them).
-
-An upload PHP refused now answers `MEDIAMANAGER_ERROR_UPLOAD_FILE_TOO_BIG`
-(`%maxFileSize%`) or `MEDIAMANAGER_ERROR_OPERATION_FAILED` (`%error%`) instead
-of "no file specified": give both a text in the site's translations.
-
-## Upgrading to 2.3.0
-
-**Security (S1)**: the tasks that change data no longer answer a GET. `publish`,
-`unpublish` and `trash` read the selection (`id=1,2,3`) from the POST body,
-`file/delete`, `file/protect` and `file/unprotect` read `fileName` from it, and
-`changeorder` dropped its query-string fallback. The site's CSRF middleware
-then vets every one of them. In the site, together with the package update:
-
-```php
-// config/routes.admin.php
-$group->post('/' . $component . '/publish', [$controller, 'publish']);
-$group->post('/' . $component . '/unpublish', [$controller, 'unpublish']);
-$group->post('/' . $component . '/trash', [$controller, 'trash']);
-$group->post('/json/' . $component . '/changeorder', [$controller, 'changeorder']);
-$group->post('/json/' . $component . '/resetFilters', [$controller, 'resetFilters']);
-$mm->post('/folder/delete', [MediasController::class, 'folderDelete']);
-$mm->post('/file/delete', [MediasController::class, 'fileDelete']);
-$mm->post('/file/protect', [MediasController::class, 'fileProtect']);
-$mm->post('/file/unprotect', [MediasController::class, 'fileUnprotect']);
-```
-
-- A row trash trigger built by the site gets `->addDataAttr('method', 'post')`
-  (the toolbar buttons the trait builds carry it already; a toolbar copied into
-  a site needs it on its publish / unpublish / trash buttons).
-- The admin bundle is rebuilt from the callisto-installer JS that posts what
-  carries `data-method="post"`, and the media tasks when the init envelope gave
-  a token. A GET that still reaches a task changes nothing.
-- `idsFromQuery()` is `@deprecated` (no task reads it); `idsFromBody()` replaces it.
-
-## Upgrading to 2.1.0
-
-Nothing breaks; one seam is added. The shared screens are now named through
-`adminViewName()` (entity admin) and `mediaView()` (library) instead of literal
-strings, and both still default to what 2.0.0 rendered:
-
-```php
-protected function adminViewName(string $name): string   // 'items', 'item'
-{
-  return 'views/admin/' . $name . '.tmpl';
-}
-
-protected function mediaView(string $name): string       // 'display', 'selector', …
-{
-  return 'views/admin/medias/' . $name . '.tmpl';
-}
-```
-
-A site whose templates live under `templates/admin/` overrides one line each.
-The medias controller carries its own copy because it is standalone — it does
-not use `AdminControllerTrait`.
-
-The defaults become `views/<name>.twig` in 3.0.0 (see [UPGRADE.md](UPGRADE.md)).
-
-## Upgrading to 2.0.0
-
-Two breaking changes, both one-line fixes:
-
-- The two controller traits moved to `JDZ\AdminUi\Controller\Traits\` — update
-  the `use` lines. The old names still resolve (as deprecated traits that
-  compose the new ones) so an upgrade need not be atomic. They stay through
-  2.x and are removed in 3.0.0 — do not rely on them.
-- `adminBaseUrl()` and the new `mediaBaseUrl()` both default to `/admin`.
-  A site served from another prefix must override them — the package no longer
-  assumes one.
 
 ## Icons
 
@@ -146,6 +67,13 @@ IconPrefix::use('icon icon-');   // -> class="icon icon-plus"
 The default is `glyphicons glyphicons-`, which is what every consumer painted
 before this was configurable — so an admin that says nothing keeps exactly the
 markup it had. Set it once at bootstrap, before the first toolbar is built.
+
+The data of a button or a trigger gives the class as `icon`, apart from `text`,
+which is plain text. The template prints both:
+
+```twig
+{% if button.icon %}<span class="{{ button.icon }}"></span> {% endif %}{{ button.text }}
+```
 
 ## The value objects
 
@@ -168,15 +96,15 @@ $row->getTriggers()->getItemTrigger('edit', null, 'edit')
   ->setTip('Modifier');
 $row->getTriggers()->getItemTrigger('trash', null, 'bin')
   ->setHref('/admin/formations/trash/?id=12')
-  ->addDataAttr('method', 'post')            // jizy.admin.js posts it, see 2.3.0
+  ->addDataAttr('method', 'post')            // jizy.admin.js posts it
   ->setTip('Supprimer');
 
 $header = $columns->toData()['columns'];
 $cells = $row->toRowData($columns);         // one value per column, plus actions and triggers
 ```
 
-A toolbar drops the dividers left at either end or doubled once the buttons
-around them were not added:
+A toolbar leaves out the dividers that would show at either end or doubled,
+when the buttons around them were not added:
 
 ```php
 use JDZ\AdminUi\Toolbar\AdminToolbar;
@@ -294,7 +222,7 @@ cannot instantiate an interface.
 Everything else has a default worth keeping: `buildColumns()` paints the usual
 checkbox / label / published / ordering / id / triggers set,
 `adminBaseUrl()` is `/admin`, `adminViewName()` points at
-`views/admin/<name>.tmpl`, `hasSearch()` is off, `filterOptions()` is empty,
+`views/<name>.twig`, `hasSearch()` is off, `filterOptions()` is empty,
 `orderingSort()` is `'ordering ASC'` (an admin listing newest first returns
 `'ordering DESC'` and drag-reorder follows), and `adminText()` holds the French
 wording of every flash, tooltip and confirm — override the keys a site wants to
@@ -333,7 +261,7 @@ and `Content-Security-Policy: sandbox`, and a type that can run script when
 rendered as a document (`image/svg+xml`, any `text/*`, `application/xml`,
 `application/xhtml+xml`) goes out as `attachment` rather than `inline`, so a file
 of the library never runs in the back-office origin. **The refresh envelope's
-`filesystem.errors`** holds translated messages (jdz/mediamanager 3.0 reports a
+`filesystem.errors`** holds translated messages (jdz/mediamanager reports a
 missing library root there, and in `stats.errors`, instead of throwing); the
 site's i18n map needs `MEDIAMANAGER_ERROR_ROOT_NOT_FOUND` (`%path%`) and
 `MEDIAMANAGER_ERROR_UPLOAD_EXTENSION` (`%ext%`, `%mime%`).
@@ -409,7 +337,7 @@ composer test
 
 ## Changelog
 
-See [CHANGELOG.md](CHANGELOG.md); what 3.0.0 changes is in [UPGRADE.md](UPGRADE.md).
+See [CHANGELOG.md](CHANGELOG.md); how to move from an older version is in [UPGRADE.md](UPGRADE.md).
 
 ## License
 

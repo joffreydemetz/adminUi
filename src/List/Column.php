@@ -7,6 +7,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace JDZ\AdminUi\List;
 
 use JDZ\Renderer\Element;
@@ -45,7 +47,7 @@ class Column extends Element
     /**
      * The cell type, added as a CSS class by toData().
      */
-    public function setType(string $type)
+    public function setType(string $type): static
     {
         $this->type = $type;
         return $this;
@@ -54,7 +56,7 @@ class Column extends Element
     /**
      * The header text.
      */
-    public function setTitle(string $title)
+    public function setTitle(string $title): static
     {
         $this->title = $title;
         return $this;
@@ -63,7 +65,7 @@ class Column extends Element
     /**
      * Flag the column `hidden` in its data.
      */
-    public function withHidden(bool $hidden = true)
+    public function withHidden(bool $hidden = true): static
     {
         $this->hidden = $hidden;
         return $this;
@@ -72,16 +74,16 @@ class Column extends Element
     /**
      * {@inheritDoc}
      *
-     * Adds `name`, `type`, `title` and `hidden`. The type and the name are
-     * added to the CSS classes first, and stay: a type changed after a call
-     * keeps the old class as well.
+     * Adds `name`, `type`, `title` and `hidden`, with the type and the name as
+     * CSS classes after the column's own.
      */
     public function toData(): array
     {
-        $this->addStyle($this->type);
-        $this->addStyle($this->name);
-
+        // for this rendering only: a type changed later must not leave its old class behind
+        $styles = $this->styles;
+        $this->addStyles([$this->type, $this->name]);
         $data = parent::toData();
+        $this->styles = $styles;
 
         $data['name'] = $this->name;
         $data['type'] = $this->type;
@@ -100,7 +102,7 @@ class Column extends Element
     {
         $attrs = parent::renderAttrs();
 
-        if ($this->width) {
+        if ('' !== $this->width) {
             $attrs['style'] = 'width:' . $this->width;
         }
 

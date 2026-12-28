@@ -7,6 +7,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace JDZ\AdminUi\Tests\Support;
 
 /**
@@ -18,6 +20,6 @@ final class RetemplatedMediasController extends TestMediasController
 {
     protected function mediaView(string $name): string
     {
-        return 'views/medias/' . $name . '.twig';
+        return 'library/' . $name . '.html.twig';
     }
 }

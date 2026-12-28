@@ -7,6 +7,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace JDZ\AdminUi\List;
 
 use JDZ\Renderer\Button;
@@ -24,7 +26,7 @@ class Trigger extends Button
     /**
      * The trigger's kind, added as a CSS class by toData().
      */
-    public function setType(string $type)
+    public function setType(string $type): static
     {
         $this->type = $type;
         return $this;
@@ -33,14 +35,16 @@ class Trigger extends Button
     /**
      * {@inheritDoc}
      *
-     * Adds the type to the CSS classes first; it stays there.
+     * The type is a CSS class after the trigger's own.
      */
     public function toData(): array
     {
-        if ($this->type) {
-            $this->addStyle($this->type);
-        }
+        // for this rendering only: a type changed later must not leave its old class behind
+        $styles = $this->styles;
+        $this->addStyles([$this->type]);
+        $data = parent::toData();
+        $this->styles = $styles;
 
-        return parent::toData();
+        return $data;
     }
 }

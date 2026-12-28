@@ -7,6 +7,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace JDZ\AdminUi\Tests\Form;
 
 use JDZ\AdminUi\Form\FormView;
@@ -131,5 +133,28 @@ class FormViewTest extends TestCase
         $this->expectExceptionMessage('FormView::setForm() must be called before toData()');
 
         (new FormView('x'))->toData();
+    }
+
+    /** One state set by hand stopped the others from being computed: they all read 'closed'. */
+    public function testOneStateSetByHandLeavesTheOthersComputed(): void
+    {
+        $view = (new FormView('x'))->setForm($this->stubForm([
+            ['name' => 'raw', 'label' => ''],
+            ['name' => 'general', 'label' => 'General'],
+            ['name' => 'seo', 'label' => 'SEO'],
+            ['name' => 'more', 'label' => 'More'],
+        ]));
+        $view->setPanelState('more', 'active');
+
+        $this->assertSame(['force', 'active', 'closed', 'active'], array_column($view->toData()['panels'], 'state'));
+        $this->assertSame('closed', $view->getPanelState('seo'));
+    }
+
+    public function testComputingReplacesTheStatesSetBefore(): void
+    {
+        $view = (new FormView('x'))->setForm($this->stubForm([['name' => 'general', 'label' => 'General']]));
+        $view->setPanelState('general', 'closed')->setPanelState('gone', 'active')->computePanelStates();
+
+        $this->assertSame(['general' => 'active'], $view->getPanelStates());
     }
 }

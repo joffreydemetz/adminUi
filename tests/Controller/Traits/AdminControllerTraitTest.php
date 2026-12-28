@@ -7,6 +7,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace JDZ\AdminUi\Tests\Controller\Traits;
 
 use JDZ\AdminUi\Contract\AdminServiceInterface;
@@ -19,6 +21,7 @@ use JDZ\Form\Form;
 use JDZ\AdminUi\List\Row;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversTrait;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -50,7 +53,7 @@ class AdminControllerTraitTest extends TestCase
 
         $vData = $this->controller->lastVData;
 
-        $this->assertSame('views/admin/items.tmpl', $this->controller->lastView);
+        $this->assertSame('views/items.twig', $this->controller->lastView);
         $this->assertSame('things', $this->controller->lastComponent);
         $this->assertSame('list', $this->controller->lastTask);
 
@@ -151,7 +154,7 @@ class AdminControllerTraitTest extends TestCase
     {
         $this->controller->add($this->get(), new Response());
 
-        $this->assertSame('views/admin/item.tmpl', $this->controller->lastView);
+        $this->assertSame('views/item.twig', $this->controller->lastView);
         $this->assertSame('form', $this->controller->lastTask);
         $this->assertSame('Nouveau', $this->controller->lastVData['toolbar']['subtitle']);
     }
@@ -160,7 +163,7 @@ class AdminControllerTraitTest extends TestCase
     {
         $this->controller->edit($this->get(['id' => '2']), new Response());
 
-        $this->assertSame('views/admin/item.tmpl', $this->controller->lastView);
+        $this->assertSame('views/item.twig', $this->controller->lastView);
         $this->assertSame('Modifier', $this->controller->lastVData['toolbar']['subtitle']);
     }
 
@@ -234,13 +237,13 @@ class AdminControllerTraitTest extends TestCase
         $retemplated = new RetemplatedAdminController($this->service);
 
         $retemplated->list($this->get(), new Response());
-        $this->assertSame('views/items.twig', $retemplated->lastView);
+        $this->assertSame('screens/items.html.twig', $retemplated->lastView);
 
         $retemplated->add($this->get(), new Response());
-        $this->assertSame('views/item.twig', $retemplated->lastView);
+        $this->assertSame('screens/item.html.twig', $retemplated->lastView);
 
         $retemplated->edit($this->get(['id' => '2']), new Response());
-        $this->assertSame('views/item.twig', $retemplated->lastView);
+        $this->assertSame('screens/item.html.twig', $retemplated->lastView);
     }
 
     // ----------------------------------------------------------- selection --
@@ -450,12 +453,75 @@ class AdminControllerTraitTest extends TestCase
         $this->assertNull($this->service->lastPublished);
     }
 
-    public function testTheDeprecatedQueryIdsTakeAnArrayAsNoSelection(): void
+    /** `?id[]=2` is a list: cast to int it read as row 1. */
+    public function testAnIdSentAsAListIsNoRow(): void
     {
-        $read = new \ReflectionMethod($this->controller, 'idsFromQuery');
+        $response = $this->controller->edit($this->get(['id' => ['2']]), new Response());
 
-        $this->assertSame([2, 3], $read->invoke($this->controller, $this->get(['id' => '2,3'])));
-        $this->assertSame([], $read->invoke($this->controller, $this->get(['id' => ['2']])));
+        $this->assertSame(302, $response->getStatusCode());
+        $this->assertSame(['Élément introuvable.', 'error'], $this->controller->flashes[0]);
+    }
+
+    public function testASaveWithAnIdSentAsAListSavesNothing(): void
+    {
+        $response = $this->controller->save($this->post(['id' => ['2'], 'title' => 'x']), new Response());
+
+        $this->assertSame(302, $response->getStatusCode());
+        $this->assertSame(['Élément introuvable.', 'error'], $this->controller->flashes[0]);
+        $this->assertSame(['Un', 'Deux', 'Trois'], \array_column($this->service->rows, 'title'));
+    }
+
+    public function testAMoveSentAsAListMovesNothing(): void
+    {
+        $this->controller->changeorder($this->post(['id' => ['2'], 'newValue' => '3']), new Response());
+        $this->controller->changeorder($this->post(['id' => '2', 'newValue' => ['3']]), new Response());
+
+        $this->assertNull($this->service->lastMoved);
+    }
+
+    public function testAPageSentAsAListIsTheFirst(): void
+    {
+        $this->controller->state = ['search' => '', 'orderBy' => 'ordering ASC', 'limit' => 1];
+        $this->controller->list($this->get(['page' => ['3']]), new Response());
+
+        $this->assertSame(0, $this->service->lastList->offset);
+    }
+
+    #[DataProvider('pages')]
+    public function testAPageOutOfRangeIsPulledBack(string $page, int $offset): void
+    {
+        $this->controller->state = ['search' => '', 'orderBy' => 'ordering ASC', 'limit' => 1];
+        $this->controller->list($this->get(['page' => $page]), new Response());
+
+        $this->assertSame($offset, $this->service->lastList->offset);
+    }
+
+    public static function pages(): array
+    {
+        return [
+            'the second' => ['page' => '2', 'offset' => 1],
+            'past the last' => ['page' => '9', 'offset' => 2],
+            'zero' => ['page' => '0', 'offset' => 0],
+            'negative' => ['page' => '-3', 'offset' => 0],
+            'not a number' => ['page' => 'x', 'offset' => 0],
+        ];
+    }
+
+    /** An extra filter is one select, so one value: a list is dropped like the three known keys. */
+    public function testAnExtraFilterSentAsAListIsDropped(): void
+    {
+        $this->controller->setFilters($this->post(['filter' => ['idCat' => ['7'], 'kind' => 'a', 'none' => null]]), new Response());
+
+        $this->assertSame(['things', ['kind' => 'a', 'none' => null]], $this->controller->filtersSet);
+    }
+
+    public function testAnExtraFilterOfTheWrongShapeReadsAsItsDefault(): void
+    {
+        $state = ListState::fromFilters(['idCat' => ['7'], 'kind' => 'a', 'none' => '']);
+
+        $this->assertSame(0, $state->filter('idCat'));
+        $this->assertSame('all', $state->filter('none', 'all'));
+        $this->assertSame('a', $state->filter('kind', ''));
     }
 
     /** Text that is not UTF-8 (a latin-1 label from an old table) is substituted, never an empty body. */
@@ -719,6 +785,6 @@ final class RetemplatedAdminController extends TestAdminController
 {
     protected function adminViewName(string $name): string
     {
-        return 'views/' . $name . '.twig';
+        return 'screens/' . $name . '.html.twig';
     }
 }

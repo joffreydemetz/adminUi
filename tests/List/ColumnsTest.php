@@ -7,10 +7,13 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace JDZ\AdminUi\Tests\List;
 
 use JDZ\AdminUi\List\Column;
 use JDZ\AdminUi\List\Columns;
+use JDZ\Renderer\Button;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -123,5 +126,25 @@ class ColumnsTest extends TestCase
         $columns->createColumn('price', 'number', 'Prix');
 
         $this->assertSame($columns->toData(), $columns->toData());
+    }
+
+    /** The type's class belongs to one rendering: the old one stayed on the column. */
+    public function testATypeChangedBetweenTwoRenderingsLeavesNoClassBehind(): void
+    {
+        $column = (new Column('published', 'boolean', 'Publié'))->addStyle('narrow');
+
+        $this->assertSame('narrow boolean published', $column->toData()['attrs']['class']);
+        $this->assertSame('narrow toggle published', $column->setType('toggle')->toData()['attrs']['class']);
+    }
+
+    public function testANameTakenByAnotherElementIsRefused(): void
+    {
+        $columns = new Columns('things');
+        $columns->addElement(new Button('label'));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Element label already exists');
+
+        $columns->createColumn('label');
     }
 }

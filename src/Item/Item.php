@@ -7,6 +7,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace JDZ\AdminUi\Item;
 
 use JDZ\Renderer\Element;
@@ -69,7 +71,12 @@ class Item extends Element
      */
     public function getSection(string $name): ItemSection
     {
-        return $this->getElement($name);
+        $section = $this->getElement($name);
+        if (!$section instanceof ItemSection) {
+            throw new \OutOfBoundsException('Section ' . $name . ' not found');
+        }
+
+        return $section;
     }
 
     /**

@@ -7,6 +7,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace JDZ\AdminUi\List;
 
 use JDZ\Renderer\Button;
@@ -30,7 +32,7 @@ class ItemActions extends Element
      * Add a button: a link with no href, so '#'. Throws when a button of that
      * name exists.
      *
-     * @param string $style a variant added as the class `btn-<style>`, without the `btn` class getItemAction() gives; '' for none
+     * @param string $style a variant ('primary'), classed `btn btn-<style>`; '' for no class at all
      * @param string $icon  an icon name painted through IconPrefix; '' for none
      */
     public function addButton(string $name, string $style = '', string $icon = ''): Button
@@ -38,35 +40,37 @@ class ItemActions extends Element
         $button = new Button($name);
 
         if ($style) {
-            $button->addStyle('btn-' . $style);
+            $button->addStyles(['btn', 'btn-' . $style]);
         }
 
         if ($icon) {
             $button->setIcon(IconPrefix::for($icon));
         }
 
-        return $this->addElement($button);
+        $this->addElement($button);
+
+        return $button;
     }
 
     /**
      * Add a link classed `btn btn-<style>`, or return the one already under that
      * name: the other arguments are then ignored.
      *
-     * @param ?string $glyphicon an icon name painted through IconPrefix; null for none
-     * @param ?string $text      the link text, not escaped; null or '' for none
+     * @param ?string $icon an icon name painted through IconPrefix; null for none
+     * @param ?string $text the link text, plain; null or '' for none
      */
-    public function getItemAction(string $name, string $href, string $style = 'default', ?string $glyphicon = null, ?string $text = null): Button
+    public function getItemAction(string $name, string $href, string $style = 'default', ?string $icon = null, ?string $text = null): Button
     {
-        if ($this->hasElement($name)) {
-            return $this->getElement($name);
+        $button = $this->elements[$name] ?? null;
+        if ($button instanceof Button) {
+            return $button;
         }
 
         $button = new Button($name);
-        $button->addStyle('btn btn-' . $style);
-        $button->setTag('a');
+        $button->addStyles('btn btn-' . $style);
         $button->setHref($href);
-        if ($glyphicon) {
-            $button->setIcon(IconPrefix::for($glyphicon));
+        if ($icon) {
+            $button->setIcon(IconPrefix::for($icon));
         }
         if ($text) {
             $button->setText($text);

@@ -137,11 +137,14 @@ trait MediasControllerTrait
 
     /**
      * How the browser addresses the library. The admin pages carry
-     * `<base href="{@see mediaBaseUrl()}/">`, so a media URL is one level up.
+     * `<base href="{@see mediaBaseUrl()}/">`, so a media URL climbs as many
+     * levels as that prefix has: `../media/` from `/admin`.
      */
     protected function mediaPublicUrlBase(): string
     {
-        return '../media/';
+        $levels = \array_filter(\explode('/', $this->mediaBaseUrl()), static fn(string $segment): bool => '' !== $segment);
+
+        return \str_repeat('../', \count($levels)) . 'media/';
     }
 
     /**
@@ -149,13 +152,11 @@ trait MediasControllerTrait
      *
      * The media controller is standalone — it does not use
      * {@see AdminControllerTrait} — so it carries its own copy of that trait's
-     * `adminViewName()` seam. A site whose templates are
-     * `templates/admin/views/medias/<name>.twig` overrides this one too. The
-     * default is the historical name.
+     * `adminViewName()` seam: a site that overrides one overrides the other.
      */
     protected function mediaView(string $name): string
     {
-        return 'views/admin/medias/' . $name . '.tmpl';
+        return 'views/medias/' . $name . '.twig';
     }
 
     /** Width in pixels of the browser's thumbnails, handed to mediaThumbUrl(). */
@@ -331,7 +332,7 @@ trait MediasControllerTrait
         }
 
         return $this->mediaSucceed($response, $result, [
-            'folder' => \trim(('' === $parent ? '' : $parent . '/') . \trim($name, self::MEDIA_TRIM), '/'),
+            'folder' => (string) $result->get('folder', ''),
         ]);
     }
 
@@ -679,7 +680,25 @@ trait MediasControllerTrait
             ->withHeader('Content-Type', $mime)
             ->withHeader('X-Content-Type-Options', 'nosniff')
             ->withHeader('Content-Security-Policy', 'sandbox')
-            ->withHeader('Content-Disposition', $disposition . '; filename="' . \str_replace(['"', "\r", "\n"], '', $fileName) . '"');
+            ->withHeader('Content-Disposition', $disposition . $this->mediaDispositionName($fileName));
+    }
+
+    /**
+     * The name parameters of a Content-Disposition: an ASCII `filename`, plus
+     * `filename*` with the real name when it has other characters (RFC 6266).
+     */
+    private function mediaDispositionName(string $fileName): string
+    {
+        $name = \str_replace(['"', "\r", "\n"], '', $fileName);
+        $ascii = (string) \preg_replace('/[^\x20-\x7E]+/', '_', $name);
+        $params = '; filename="' . $ascii . '"';
+
+        // a name that is not UTF-8 cannot be declared as such: the ASCII one is all there is
+        if ($ascii !== $name && 1 === \preg_match('//u', $name)) {
+            $params .= "; filename*=UTF-8''" . \rawurlencode($name);
+        }
+
+        return $params;
     }
 
     /**
@@ -907,8 +926,8 @@ trait MediasControllerTrait
     }
 
     /**
-     * The listing of a folder, its error entries (jdz/mediamanager 3.0: a
-     * missing library root) already translated, like the stats errors.
+     * The listing of a folder, its error entries (a missing
+     * library root) already translated, like the stats errors.
      */
     protected function mediaFilesystem(string $folder): array
     {

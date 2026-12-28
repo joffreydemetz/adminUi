@@ -20,18 +20,18 @@ namespace JDZ\AdminUi\Contract;
  *
  * @author Joffrey Demetz <joffrey.demetz@gmail.com>
  */
-final class ListState
+final readonly class ListState
 {
     /**
      * @param int                 $limit   rows per page; 0 for all of them (the limit select's "Tous")
      * @param array<string,mixed> $filters the extra filterbar selects, by field name
      */
     public function __construct(
-        public readonly int $limit = 25,
-        public readonly int $offset = 0,
-        public readonly string $search = '',
-        public readonly string $orderBy = '',
-        public readonly array $filters = [],
+        public int $limit = 25,
+        public int $offset = 0,
+        public string $search = '',
+        public string $orderBy = '',
+        public array $filters = [],
     ) {}
 
     /**
@@ -42,12 +42,12 @@ final class ListState
      *
      * @param array<string,mixed> $state
      */
-    public static function fromFilters(array $state, int $offset = 0): static
+    public static function fromFilters(array $state, int $offset = 0): self
     {
         $filters = $state;
         unset($filters['search'], $filters['orderBy'], $filters['limit']);
 
-        return new static(
+        return new self(
             \max(0, (int) ($state['limit'] ?? 25)),
             \max(0, $offset),
             (string) ($state['search'] ?? ''),
@@ -58,12 +58,13 @@ final class ListState
 
     /**
      * An extra filter, cast to the type of its default : `filter('idCat')` gives
-     * an int, `filter('kind', '')` a string.
+     * an int, `filter('kind', '')` a string. The default is also the answer for
+     * a filter that is missing, empty or not a single value.
      */
     public function filter(string $name, int|string $default = 0): int|string
     {
         $value = $this->filters[$name] ?? null;
-        if (null === $value || '' === $value) {
+        if (!\is_scalar($value) || '' === $value) {
             return $default;
         }
 

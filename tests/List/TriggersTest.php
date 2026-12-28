@@ -7,6 +7,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace JDZ\AdminUi\Tests\List;
 
 use JDZ\AdminUi\IconPrefix;
@@ -78,7 +80,8 @@ class TriggersTest extends TestCase
                     'position' => 1,
                     'name' => 'edit',
                     'tag' => 'a',
-                    'text' => '<span class="glyphicons glyphicons-pencil"></span> ',
+                    'icon' => 'glyphicons glyphicons-pencil',
+                    'text' => '',
                 ],
             ],
         ], $triggers->toData());
@@ -91,7 +94,7 @@ class TriggersTest extends TestCase
         $triggers = new Triggers();
         $triggers->getItemTrigger('trash', null, 'bin');
 
-        $this->assertSame('<span class="icon icon-bin"></span> ', $triggers->toData()['triggers'][0]['text']);
+        $this->assertSame('icon icon-bin', $triggers->toData()['triggers'][0]['icon']);
     }
 
     public function testAskingForAnExistingTriggerReturnsItUnchanged(): void
@@ -104,7 +107,7 @@ class TriggersTest extends TestCase
         $data = $triggers->toData()['triggers'];
         $this->assertCount(1, $data);
         $this->assertSame('edit', $data[0]['attrs']['class']);
-        $this->assertSame('<span class="glyphicons glyphicons-pencil"></span> ', $data[0]['text']);
+        $this->assertSame('glyphicons glyphicons-pencil', $data[0]['icon']);
     }
 
     public function testTriggersRenderInTheOrderTheyWereAsked(): void
@@ -124,5 +127,18 @@ class TriggersTest extends TestCase
         $triggers->getItemTrigger('edit');
 
         $this->assertSame($triggers->toData(), $triggers->toData());
+    }
+
+    public function testATypeChangedBetweenTwoRenderingsLeavesNoClassBehind(): void
+    {
+        $trigger = (new Trigger('edit'))->setType('edit');
+
+        $this->assertSame('edit', $trigger->toData()['attrs']['class']);
+        $this->assertSame('view', $trigger->setType('view')->toData()['attrs']['class']);
+    }
+
+    public function testAnEmptyIconIsNoIcon(): void
+    {
+        $this->assertSame('', (new Triggers())->getItemTrigger('edit', null, '')->toData()['icon']);
     }
 }

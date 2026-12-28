@@ -7,6 +7,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace JDZ\AdminUi\Tests\ValueObject;
 
 use JDZ\AdminUi\ValueObject\Filterbar;
@@ -69,21 +71,15 @@ class FilterbarTest extends TestCase
         );
     }
 
-    public function testFromLegacyArrayRoundtrip(): void
-    {
-        $arr = Filterbar::fromFormData($this->formToData())->toArray();
-        $roundtripped = Filterbar::fromLegacyArray($arr)->toArray();
-
-        $this->assertEquals($arr, $roundtripped);
-    }
-
     public function testWithAddedFilterAppends(): void
     {
-        $bar = (new Filterbar())
+        $empty = new Filterbar();
+        $bar = $empty
             ->withAddedFilter(['name' => 'published'])
             ->withAddedFilter(['name' => 'category']);
 
         $this->assertEquals([['name' => 'published'], ['name' => 'category']], $bar->filters);
+        $this->assertSame([], $empty->filters);
     }
 
     #[DataProvider('withers')]

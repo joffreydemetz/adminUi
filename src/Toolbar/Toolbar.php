@@ -7,6 +7,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace JDZ\AdminUi\Toolbar;
 
 use JDZ\Renderer\Contract\ElementableInterface;
@@ -39,7 +41,10 @@ class Toolbar extends Element implements ElementableInterface
      */
     public function addButton(string $name): ToolbarButton
     {
-        return $this->addElement(new ToolbarButton($name));
+        $button = new ToolbarButton($name);
+        $this->addElement($button);
+
+        return $button;
     }
 
     /**

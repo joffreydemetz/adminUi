@@ -7,6 +7,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace JDZ\AdminUi\ValueObject;
 
 /**
@@ -16,7 +18,7 @@ namespace JDZ\AdminUi\ValueObject;
  *
  * @author Joffrey Demetz <joffrey.demetz@gmail.com>
  */
-class Filterbar
+final readonly class Filterbar
 {
     /**
      * @param array      $attrs     the form's attributes (action, class)
@@ -39,39 +41,15 @@ class Filterbar
      * Create a Filterbar from form data array: a FiltersForm's toData(). Its
      * `orderby` stays null, as a FiltersForm has no orderBy field.
      */
-    public static function fromFormData(array $formToData): static
+    public static function fromFormData(array $formToData): self
     {
-        $data = $formToData['fieldsets']['filters']['fields'] ?? [];
-
-        $filters = [];
-        foreach ($data as $field) {
-            $filters[] = $field;
-        }
-
-        return new static(
+        return new self(
             $formToData['attrs'] ?? [],
             $formToData['fields'] ?? [],
             $formToData['fieldsets']['searchbox']['fields']['search'] ?? null,
             $formToData['fieldsets']['sorting']['fields']['limit'] ?? null,
             $formToData['fieldsets']['sorting']['fields']['orderBy'] ?? null,
-            $filters,
-        );
-    }
-
-    /**
-     * Create a Filterbar from the current framework format
-     *
-     * @deprecated since 2.4.0, removed in 3.0.0: build the bar with fromFormData() from a FiltersForm
-     */
-    public static function fromLegacyArray(array $legacyData): static
-    {
-        return new static(
-            $legacyData['attrs'] ?? [],
-            $legacyData['hidden'] ?? [],
-            $legacyData['searchbox'] ?? null,
-            $legacyData['limit'] ?? null,
-            $legacyData['orderby'] ?? null,
-            $legacyData['filters'] ?? [],
+            \array_values($formToData['fieldsets']['filters']['fields'] ?? []),
         );
     }
 
@@ -93,70 +71,56 @@ class Filterbar
     /**
      * A copy with these attributes
      */
-    public function withAttrs(array $attrs): static
+    public function withAttrs(array $attrs): self
     {
-        $new = clone $this;
-        $new->attrs = $attrs;
-        return $new;
+        return clone($this, ['attrs' => $attrs]);
     }
 
     /**
      * A copy with these hidden fields
      */
-    public function withHidden(array $hidden): static
+    public function withHidden(array $hidden): self
     {
-        $new = clone $this;
-        $new->hidden = $hidden;
-        return $new;
+        return clone($this, ['hidden' => $hidden]);
     }
 
     /**
      * A copy with this searchbox
      */
-    public function withSearchbox(?array $searchbox): static
+    public function withSearchbox(?array $searchbox): self
     {
-        $new = clone $this;
-        $new->searchbox = $searchbox;
-        return $new;
+        return clone($this, ['searchbox' => $searchbox]);
     }
 
     /**
      * A copy with this limit field
      */
-    public function withLimit(?array $limit): static
+    public function withLimit(?array $limit): self
     {
-        $new = clone $this;
-        $new->limit = $limit;
-        return $new;
+        return clone($this, ['limit' => $limit]);
     }
 
     /**
      * A copy with this orderby field
      */
-    public function withOrderBy(?array $orderby): static
+    public function withOrderBy(?array $orderby): self
     {
-        $new = clone $this;
-        $new->orderby = $orderby;
-        return $new;
+        return clone($this, ['orderby' => $orderby]);
     }
 
     /**
      * A copy with these filters
      */
-    public function withFilters(array $filters): static
+    public function withFilters(array $filters): self
     {
-        $new = clone $this;
-        $new->filters = $filters;
-        return $new;
+        return clone($this, ['filters' => $filters]);
     }
 
     /**
      * A copy with one more filter
      */
-    public function withAddedFilter(array $filter): static
+    public function withAddedFilter(array $filter): self
     {
-        $new = clone $this;
-        $new->filters[] = $filter;
-        return $new;
+        return $this->withFilters([...$this->filters, $filter]);
     }
 }

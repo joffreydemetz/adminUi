@@ -7,6 +7,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace JDZ\AdminUi\Tests\List;
 
 use JDZ\AdminUi\List\Row;
@@ -120,6 +122,7 @@ class RowTest extends TestCase
                     'position' => 1,
                     'name' => 'edit',
                     'tag' => 'a',
+                    'icon' => '',
                     'text' => '',
                 ],
             ],
@@ -133,6 +136,7 @@ class RowTest extends TestCase
                         'position' => 1,
                         'name' => 'publish',
                         'tag' => 'a',
+                        'icon' => '',
                         'text' => '',
                     ],
                 ],

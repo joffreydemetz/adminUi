@@ -7,6 +7,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace JDZ\AdminUi\Tests\Controller\Traits;
 
 use JDZ\AdminUi\Controller\Traits\MediasControllerTrait;
@@ -286,15 +288,19 @@ class MediasFileDownloadTest extends TestCase
         ];
     }
 
-    /**
-     * No RFC 5987 `filename*=UTF-8''…` variant : the UTF-8 bytes go out as they
-     * are, which the browsers the back office supports read as UTF-8.
-     */
-    public function testANonAsciiNameIsAdvertisedAsItsRawBytes(): void
+    /** RFC 6266: an ASCII name, and the real one in `filename*`. */
+    public function testANonAsciiNameIsAdvertisedInUtf8(): void
     {
         $response = $this->download('photos', 'photo-été.gif');
 
-        $this->assertSame('inline; filename="photo-été.gif"', $response->getHeaderLine('Content-Disposition'));
+        $this->assertSame('inline; filename="photo-_t_.gif"; filename*=UTF-8\'\'photo-%C3%A9t%C3%A9.gif', $response->getHeaderLine('Content-Disposition'));
+    }
+
+    public function testANameThatIsNotUtf8KeepsItsAsciiFormOnly(): void
+    {
+        MemoryStreamWrapper::$files["jdzmem://media/photos/caf\xE9.txt"] = 'contenu';
+
+        $this->assertSame('attachment; filename="caf_.txt"', $this->memoryDownload("caf\xE9.txt")->getHeaderLine('Content-Disposition'));
     }
 
     public function testAFileGoneBeforeItsTypeIsReadGoesOutAsOctetStream(): void
