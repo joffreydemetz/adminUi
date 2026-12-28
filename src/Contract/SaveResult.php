@@ -23,37 +23,37 @@ namespace JDZ\AdminUi\Contract;
  */
 final class SaveResult
 {
-  /**
-   * @param array<string,string> $errors field name => message, `_` for the whole form
-   */
-  private function __construct(
-    public readonly array $errors,
-    public readonly ?int $id,
-  ) {}
+    /**
+     * @param array<string,string> $errors field name => message, `_` for the whole form
+     */
+    private function __construct(
+        public readonly array $errors,
+        public readonly ?int $id,
+    ) {}
 
-  /**
-   * A save that went through, with the id of the row created or edited.
-   */
-  public static function ok(int $id): static
-  {
-    return new static([], $id);
-  }
+    /**
+     * A save that went through, with the id of the row created or edited.
+     */
+    public static function ok(int $id): static
+    {
+        return new static([], $id);
+    }
 
-  /**
-   * A save the service refused; the controller re-renders the form with a 422.
-   *
-   * @param array<string,string> $errors field name => message, `_` for the whole form
-   */
-  public static function fail(array $errors, ?int $id = null): static
-  {
-    return new static($errors, $id);
-  }
+    /**
+     * A save the service refused; the controller re-renders the form with a 422.
+     *
+     * @param array<string,string> $errors field name => message, `_` for the whole form
+     */
+    public static function fail(array $errors, ?int $id = null): static
+    {
+        return new static($errors, $id);
+    }
 
-  /**
-   * Whether there is no error.
-   */
-  public function isOk(): bool
-  {
-    return [] === $this->errors;
-  }
+    /**
+     * Whether there is no error.
+     */
+    public function isOk(): bool
+    {
+        return [] === $this->errors;
+    }
 }

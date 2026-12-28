@@ -19,28 +19,28 @@ use JDZ\Renderer\Button;
  */
 class Trigger extends Button
 {
-  private string $type = '';
+    private string $type = '';
 
-  /**
-   * The trigger's kind, added as a CSS class by toData().
-   */
-  public function setType(string $type)
-  {
-    $this->type = $type;
-    return $this;
-  }
-
-  /**
-   * {@inheritDoc}
-   *
-   * Adds the type to the CSS classes first; it stays there.
-   */
-  public function toData(): array
-  {
-    if ($this->type) {
-      $this->addStyle($this->type);
+    /**
+     * The trigger's kind, added as a CSS class by toData().
+     */
+    public function setType(string $type)
+    {
+        $this->type = $type;
+        return $this;
     }
 
-    return parent::toData();
-  }
+    /**
+     * {@inheritDoc}
+     *
+     * Adds the type to the CSS classes first; it stays there.
+     */
+    public function toData(): array
+    {
+        if ($this->type) {
+            $this->addStyle($this->type);
+        }
+
+        return parent::toData();
+    }
 }

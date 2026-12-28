@@ -30,27 +30,27 @@ namespace JDZ\AdminUi;
  */
 final class IconPrefix
 {
-  private static string $prefix = 'glyphicons glyphicons-';
+    private static string $prefix = 'glyphicons glyphicons-';
 
-  /**
-   * Set the prefix every icon class starts with, block class included
-   * ('icon icon-'). It is global: set it before the first toolbar or list is
-   * built.
-   */
-  public static function use(string $prefix): void
-  {
-    self::$prefix = $prefix;
-  }
+    /**
+     * Set the prefix every icon class starts with, block class included
+     * ('icon icon-'). It is global: set it before the first toolbar or list is
+     * built.
+     */
+    public static function use(string $prefix): void
+    {
+        self::$prefix = $prefix;
+    }
 
-  /** The icon class for a bare name ('plus' => 'icon icon-plus'). */
-  public static function for(string $name): string
-  {
-    return self::$prefix . $name;
-  }
+    /** The icon class for a bare name ('plus' => 'icon icon-plus'). */
+    public static function for(string $name): string
+    {
+        return self::$prefix . $name;
+    }
 
-  /** Back to the packaged default — for tests that change it. */
-  public static function reset(): void
-  {
-    self::$prefix = 'glyphicons glyphicons-';
-  }
+    /** Back to the packaged default — for tests that change it. */
+    public static function reset(): void
+    {
+        self::$prefix = 'glyphicons glyphicons-';
+    }
 }

@@ -15,8 +15,8 @@ namespace JDZ\AdminUi\Tests\Support;
  */
 final class RelocatedMediasController extends TestMediasController
 {
-  protected function mediaBaseUrl(): string
-  {
-    return '/bureau';
-  }
+    protected function mediaBaseUrl(): string
+    {
+        return '/bureau';
+    }
 }

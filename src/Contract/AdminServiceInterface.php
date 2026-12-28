@@ -25,40 +25,40 @@ namespace JDZ\AdminUi\Contract;
  */
 interface AdminServiceInterface
 {
-  /** Total rows matching the filter state, ignoring the window. */
-  public function count(ListState $state): int;
+    /** Total rows matching the filter state, ignoring the window. */
+    public function count(ListState $state): int;
 
-  /** @return array<object> the rows of one list window */
-  public function list(ListState $state): array;
+    /** @return array<object> the rows of one list window */
+    public function list(ListState $state): array;
 
-  /** The row to edit, null when there is none. */
-  public function find(int $id): ?object;
+    /** The row to edit, null when there is none. */
+    public function find(int $id): ?object;
 
-  /**
-   * Validate and persist a posted admin form.
-   *
-   * @param array<string,mixed> $input the parsed request body
-   * @param ?int                $id    null on a create
-   */
-  public function save(array $input, ?int $id): SaveResult;
+    /**
+     * Validate and persist a posted admin form.
+     *
+     * @param array<string,mixed> $input the parsed request body
+     * @param ?int                $id    null on a create
+     */
+    public function save(array $input, ?int $id): SaveResult;
 
-  /**
-   * Publish ($published = 1) or unpublish (0) the selected rows.
-   *
-   * @param array<int> $ids
-   */
-  public function setPublished(array $ids, int $published): void;
+    /**
+     * Publish ($published = 1) or unpublish (0) the selected rows.
+     *
+     * @param array<int> $ids
+     */
+    public function setPublished(array $ids, int $published): void;
 
-  /**
-   * Delete the selected rows.
-   *
-   * @param array<int> $ids
-   */
-  public function delete(array $ids): void;
+    /**
+     * Delete the selected rows.
+     *
+     * @param array<int> $ids
+     */
+    public function delete(array $ids): void;
 
-  /**
-   * Give one row a new ordering value, the place it was dragged to; both are
-   * above 0 (changeorder() skips the call otherwise).
-   */
-  public function moveOrdering(int $id, int $newValue): void;
+    /**
+     * Give one row a new ordering value, the place it was dragged to; both are
+     * above 0 (changeorder() skips the call otherwise).
+     */
+    public function moveOrdering(int $id, int $newValue): void;
 }

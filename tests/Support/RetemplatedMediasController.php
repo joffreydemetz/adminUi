@@ -16,8 +16,8 @@ namespace JDZ\AdminUi\Tests\Support;
  */
 final class RetemplatedMediasController extends TestMediasController
 {
-  protected function mediaView(string $name): string
-  {
-    return 'views/medias/' . $name . '.twig';
-  }
+    protected function mediaView(string $name): string
+    {
+        return 'views/medias/' . $name . '.twig';
+    }
 }

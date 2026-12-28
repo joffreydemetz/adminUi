@@ -22,51 +22,51 @@ namespace JDZ\AdminUi\Contract;
  */
 final class ListState
 {
-  /**
-   * @param int                 $limit   rows per page; 0 for all of them (the limit select's "Tous")
-   * @param array<string,mixed> $filters the extra filterbar selects, by field name
-   */
-  public function __construct(
-    public readonly int $limit = 25,
-    public readonly int $offset = 0,
-    public readonly string $search = '',
-    public readonly string $orderBy = '',
-    public readonly array $filters = [],
-  ) {}
+    /**
+     * @param int                 $limit   rows per page; 0 for all of them (the limit select's "Tous")
+     * @param array<string,mixed> $filters the extra filterbar selects, by field name
+     */
+    public function __construct(
+        public readonly int $limit = 25,
+        public readonly int $offset = 0,
+        public readonly string $search = '',
+        public readonly string $orderBy = '',
+        public readonly array $filters = [],
+    ) {}
 
-  /**
-   * From the session filter state (AdminControllerTrait::adminFilterState()):
-   * search / orderBy / limit are the known keys, everything else the site
-   * allow-listed is an extra filter. A limit that is not a number gives 0, so
-   * all rows.
-   *
-   * @param array<string,mixed> $state
-   */
-  public static function fromFilters(array $state, int $offset = 0): static
-  {
-    $filters = $state;
-    unset($filters['search'], $filters['orderBy'], $filters['limit']);
+    /**
+     * From the session filter state (AdminControllerTrait::adminFilterState()):
+     * search / orderBy / limit are the known keys, everything else the site
+     * allow-listed is an extra filter. A limit that is not a number gives 0, so
+     * all rows.
+     *
+     * @param array<string,mixed> $state
+     */
+    public static function fromFilters(array $state, int $offset = 0): static
+    {
+        $filters = $state;
+        unset($filters['search'], $filters['orderBy'], $filters['limit']);
 
-    return new static(
-      \max(0, (int) ($state['limit'] ?? 25)),
-      \max(0, $offset),
-      (string) ($state['search'] ?? ''),
-      (string) ($state['orderBy'] ?? ''),
-      $filters,
-    );
-  }
-
-  /**
-   * An extra filter, cast to the type of its default : `filter('idCat')` gives
-   * an int, `filter('kind', '')` a string.
-   */
-  public function filter(string $name, int|string $default = 0): int|string
-  {
-    $value = $this->filters[$name] ?? null;
-    if (null === $value || '' === $value) {
-      return $default;
+        return new static(
+            \max(0, (int) ($state['limit'] ?? 25)),
+            \max(0, $offset),
+            (string) ($state['search'] ?? ''),
+            (string) ($state['orderBy'] ?? ''),
+            $filters,
+        );
     }
 
-    return \is_int($default) ? (int) $value : (string) $value;
-  }
+    /**
+     * An extra filter, cast to the type of its default : `filter('idCat')` gives
+     * an int, `filter('kind', '')` a string.
+     */
+    public function filter(string $name, int|string $default = 0): int|string
+    {
+        $value = $this->filters[$name] ?? null;
+        if (null === $value || '' === $value) {
+            return $default;
+        }
+
+        return \is_int($default) ? (int) $value : (string) $value;
+    }
 }

@@ -20,5 +20,5 @@ namespace JDZ\AdminUi\Controller;
  */
 trait AdminControllerTrait
 {
-  use Traits\AdminControllerTrait;
+    use Traits\AdminControllerTrait;
 }

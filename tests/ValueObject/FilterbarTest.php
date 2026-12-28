@@ -65,7 +65,7 @@ class FilterbarTest extends TestCase
 
         $this->assertEquals(
             ['attrs', 'hidden', 'searchbox', 'limit', 'orderby', 'filters'],
-            array_keys($arr)
+            array_keys($arr),
         );
     }
 

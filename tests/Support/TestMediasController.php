@@ -20,126 +20,126 @@ use Psr\Http\Message\ResponseInterface;
  */
 class TestMediasController
 {
-  use MediasControllerTrait;
+    use MediasControllerTrait;
 
-  /** The download disposition rule, opened up for its own test. */
-  public function servesAsAttachment(string $mime): bool
-  {
-    return $this->mediaServedAsAttachment($mime);
-  }
+    /** The download disposition rule, opened up for its own test. */
+    public function servesAsAttachment(string $mime): bool
+    {
+        return $this->mediaServedAsAttachment($mime);
+    }
 
-  /** The session bag mediaStateLoad() / mediaStateSave() read and write. */
-  public array $state = [];
+    /** The session bag mediaStateLoad() / mediaStateSave() read and write. */
+    public array $state = [];
 
-  /** Every view name the trait asked for, in order. */
-  public array $views = [];
+    /** Every view name the trait asked for, in order. */
+    public array $views = [];
 
-  /** Every fragment rendered, as [view, vData]. */
-  public array $fragments = [];
+    /** Every fragment rendered, as [view, vData]. */
+    public array $fragments = [];
 
-  /** The full page rendered by display(), as [view, vData]. */
-  public ?array $page = null;
+    /** The full page rendered by display(), as [view, vData]. */
+    public ?array $page = null;
 
-  /** Every translation asked for, as [key, params]. */
-  public array $translations = [];
+    /** Every translation asked for, as [key, params]. */
+    public array $translations = [];
 
-  /**
-   * @param array<string,mixed> $config MediaConfig::fromArray() keys overriding the defaults
-   */
-  public function __construct(private string $root, private array $config = []) {}
+    /**
+     * @param array<string,mixed> $config MediaConfig::fromArray() keys overriding the defaults
+     */
+    public function __construct(private string $root, private array $config = []) {}
 
-  protected function mediaConfig(): MediaConfig
-  {
-    return MediaConfig::fromArray($this->config + [
-      'rootPath' => $this->root,
-      'systemFolders' => ['systeme'],
-      'extsImage' => ['gif', 'jpg'],
-      'mimesImage' => ['image/gif', 'image/jpeg'],
-      'maxWeightImage' => 2,
-      'maxNumFiles' => 0,
-      'maxWeightFiles' => 0,
-    ]);
-  }
+    protected function mediaConfig(): MediaConfig
+    {
+        return MediaConfig::fromArray($this->config + [
+            'rootPath' => $this->root,
+            'systemFolders' => ['systeme'],
+            'extsImage' => ['gif', 'jpg'],
+            'mimesImage' => ['image/gif', 'image/jpeg'],
+            'maxWeightImage' => 2,
+            'maxNumFiles' => 0,
+            'maxWeightFiles' => 0,
+        ]);
+    }
 
-  protected function mediaTranslate(string $key, array $params = []): string
-  {
-    $this->translations[] = [$key, $params];
+    protected function mediaTranslate(string $key, array $params = []): string
+    {
+        $this->translations[] = [$key, $params];
 
-    return $key;
-  }
+        return $key;
+    }
 
-  /** Renders just enough of each view to assert the contract on. */
-  protected function mediaRenderFragment(string $view, array $vData): string
-  {
-    $this->views[] = $view;
-    $this->fragments[] = [$view, $vData];
+    /** Renders just enough of each view to assert the contract on. */
+    protected function mediaRenderFragment(string $view, array $vData): string
+    {
+        $this->views[] = $view;
+        $this->fragments[] = [$view, $vData];
 
-    if (\str_contains($view, 'selector')) {
-      $html = '<div data-mode="' . $vData['mode'] . '">';
+        if (\str_contains($view, 'selector')) {
+            $html = '<div data-mode="' . $vData['mode'] . '">';
 
-      foreach ($vData['folders'] as $one) {
-        $html .= '<option value="' . $one['value'] . '">' . $one['name'] . '</option>';
-      }
+            foreach ($vData['folders'] as $one) {
+                $html .= '<option value="' . $one['value'] . '">' . $one['name'] . '</option>';
+            }
 
-      if (null !== $vData['current']) {
-        $html .= '<fieldset class="m-editor"'
-          . ' data-src="' . $vData['current']['src'] . '"'
-          . ' data-alt="' . $vData['current']['alt'] . '"'
-          . ' data-caption="' . $vData['current']['caption'] . '"'
-          . ' data-align="' . $vData['current']['align'] . '"></fieldset>';
-      }
+            if (null !== $vData['current']) {
+                $html .= '<fieldset class="m-editor"'
+                    . ' data-src="' . $vData['current']['src'] . '"'
+                    . ' data-alt="' . $vData['current']['alt'] . '"'
+                    . ' data-caption="' . $vData['current']['caption'] . '"'
+                    . ' data-align="' . $vData['current']['align'] . '"></fieldset>';
+            }
 
-      foreach ($vData['tree'] as $folder) {
-        foreach ($folder->files as $file) {
-          $html .= '<a data-m-value="' . $file->value . '" data-m-url="' . $file->url
-            . '" data-m-thumb="' . $file->thumb . '" data-m-orientation="' . $file->orientation . '"></a>';
+            foreach ($vData['tree'] as $folder) {
+                foreach ($folder->files as $file) {
+                    $html .= '<a data-m-value="' . $file->value . '" data-m-url="' . $file->url
+                        . '" data-m-thumb="' . $file->thumb . '" data-m-orientation="' . $file->orientation . '"></a>';
+                }
+            }
+
+            return $html . '</div>';
         }
-      }
 
-      return $html . '</div>';
+        if (\str_contains($view, 'finfos')) {
+            return \implode('', $vData['file']['infos']);
+        }
+
+        return '<form action="' . ($vData['action'] ?? '') . '">'
+            . '<input name="m[newName]" value="' . ($vData['fileName'] ?? $vData['oldName'] ?? '') . '" />'
+            . '<input name="_csrf" value="' . $vData['csrf'] . '" />'
+            . '</form>';
     }
 
-    if (\str_contains($view, 'finfos')) {
-      return \implode('', $vData['file']['infos']);
+    protected function mediaRenderPage(ResponseInterface $response, string $view, array $vData): ResponseInterface
+    {
+        $this->page = [$view, $vData];
+
+        $response->getBody()->write($view);
+
+        return $response;
     }
 
-    return '<form action="' . ($vData['action'] ?? '') . '">'
-      . '<input name="m[newName]" value="' . ($vData['fileName'] ?? $vData['oldName'] ?? '') . '" />'
-      . '<input name="_csrf" value="' . $vData['csrf'] . '" />'
-      . '</form>';
-  }
+    protected function mediaCsrfToken(): string
+    {
+        return 'csrf-token';
+    }
 
-  protected function mediaRenderPage(ResponseInterface $response, string $view, array $vData): ResponseInterface
-  {
-    $this->page = [$view, $vData];
+    protected function mediaStateLoad(): array
+    {
+        return $this->state;
+    }
 
-    $response->getBody()->write($view);
+    protected function mediaStateSave(array $state): void
+    {
+        $this->state = $state;
+    }
 
-    return $response;
-  }
+    protected function mediaThumbUrl(string $relPath, int $width): string
+    {
+        return 'thumb:' . $relPath . '@' . $width;
+    }
 
-  protected function mediaCsrfToken(): string
-  {
-    return 'csrf-token';
-  }
-
-  protected function mediaStateLoad(): array
-  {
-    return $this->state;
-  }
-
-  protected function mediaStateSave(array $state): void
-  {
-    $this->state = $state;
-  }
-
-  protected function mediaThumbUrl(string $relPath, int $width): string
-  {
-    return 'thumb:' . $relPath . '@' . $width;
-  }
-
-  protected function mediaSelectorImage(string $relPath, int $width): ?array
-  {
-    return ['thumb' => 'thumb:' . $relPath . '@' . $width, 'orientation' => 'square'];
-  }
+    protected function mediaSelectorImage(string $relPath, int $width): ?array
+    {
+        return ['thumb' => 'thumb:' . $relPath . '@' . $width, 'orientation' => 'square'];
+    }
 }

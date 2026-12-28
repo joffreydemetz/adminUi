@@ -23,11 +23,11 @@ class RowTest extends TestCase
         $columns = new Columns('test');
         $columns->createColumn('id', 'number', 'ID');
         $columns->createColumn('name', 'text', 'Name');
-        
+
         $row = new Row(['id' => 1, 'name' => 'Test Item']);
-        
+
         $data = $row->toRowData($columns);
-        
+
         $this->assertEquals(1, $data['id']);
         $this->assertEquals('Test Item', $data['name']);
         $this->assertArrayHasKey('actions', $data);
@@ -39,12 +39,12 @@ class RowTest extends TestCase
         $columns = new Columns('test');
         $columns->createColumn('id', 'number', 'ID');
         $columns->createColumn('name', 'text', 'Name');
-        
+
         $row = new Row(['id' => 1, 'name' => 'Test Item']);
         $row->disable('Item is disabled');
-        
+
         $data = $row->toRowData($columns);
-        
+
         $this->assertTrue($data['rowIsDisabled'] ?? false);
         $this->assertEquals('Item is disabled', $data['disabledMessage'] ?? '');
     }
@@ -54,11 +54,11 @@ class RowTest extends TestCase
         $columns = new Columns('test');
         $columns->createColumn('id', 'number', 'ID');
         $columns->createColumn('missing', 'text', 'Missing');
-        
+
         $row = new Row(['id' => 1]); // missing column not set
-        
+
         $data = $row->toRowData($columns);
-        
+
         $this->assertEquals(1, $data['id']);
         $this->assertEquals('', $data['missing']); // Should default to empty string
     }
@@ -68,16 +68,16 @@ class RowTest extends TestCase
         // This test specifically verifies that the triggers regression is fixed
         $columns = new Columns('test');
         $columns->createColumn('id', 'number', 'ID');
-        
+
         $row = new Row(['id' => 1]);
-        
+
         // Add triggers (this was the missing piece in the original regression)
         $triggers = $row->getTriggers();
         $triggers->getItemTrigger('edit', 'edit', 'pencil');
         $triggers->getItemTrigger('delete', 'delete', 'trash');
-        
+
         $data = $row->toRowData($columns);
-        
+
         // The toRowData method should include triggers
         $this->assertArrayHasKey('triggers', $data);
         $this->assertNotEmpty($data['triggers']['triggers']);
@@ -86,15 +86,15 @@ class RowTest extends TestCase
     public function testRowMagicMethods(): void
     {
         $row = new Row(['id' => 1, 'name' => 'Test']);
-        
+
         // Test magic get
         $this->assertEquals(1, $row->id);
         $this->assertEquals('Test', $row->name);
-        
+
         // Test magic set
         $row->title = 'New Title';
         $this->assertEquals('New Title', $row->title);
-        
+
         // Test magic isset
         $this->assertTrue(isset($row->id));
         $this->assertFalse(isset($row->nonexistent));

@@ -21,7 +21,6 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(ItemField::class)]
 class ItemTest extends TestCase
 {
-
     public function testToDataNestsSectionsAndFieldsInTheOrderTheyWereAdded(): void
     {
         $item = new Item('preview');

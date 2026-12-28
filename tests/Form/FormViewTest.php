@@ -43,7 +43,7 @@ class FormViewTest extends TestCase
         $this->assertArrayHasKey('panels', $data);
         $this->assertEquals(
             ['name' => 'main', 'label' => '', 'description' => '', 'state' => 'force'],
-            $data['panels'][0]
+            $data['panels'][0],
         );
     }
 
@@ -131,4 +131,5 @@ class FormViewTest extends TestCase
         $this->expectExceptionMessage('FormView::setForm() must be called before toData()');
 
         (new FormView('x'))->toData();
-    }}
+    }
+}

@@ -21,38 +21,38 @@ use JDZ\Renderer\ElementsTrait;
  */
 class Toolbar extends Element implements ElementableInterface
 {
-  use ElementsTrait;
+    use ElementsTrait;
 
-  protected string $renderer = 'toolbar';
+    protected string $renderer = 'toolbar';
 
-  /**
-   * The name identifies the toolbar; it is not part of the data.
-   */
-  public function __construct(string $name)
-  {
-    $this->name = $name;
-  }
+    /**
+     * The name identifies the toolbar; it is not part of the data.
+     */
+    public function __construct(string $name)
+    {
+        $this->name = $name;
+    }
 
-  /**
-   * Add a button, its data-task and its type set to its name. Throws when a
-   * button of that name exists.
-   */
-  public function addButton(string $name): ToolbarButton
-  {
-    return $this->addElement(new ToolbarButton($name));
-  }
+    /**
+     * Add a button, its data-task and its type set to its name. Throws when a
+     * button of that name exists.
+     */
+    public function addButton(string $name): ToolbarButton
+    {
+        return $this->addElement(new ToolbarButton($name));
+    }
 
-  /**
-   * {@inheritDoc}
-   *
-   * Adds `buttons`, the data of every button in position order.
-   */
-  public function toData(): array
-  {
-    $data = parent::toData();
+    /**
+     * {@inheritDoc}
+     *
+     * Adds `buttons`, the data of every button in position order.
+     */
+    public function toData(): array
+    {
+        $data = parent::toData();
 
-    $data['buttons'] = $this->renderElements();
+        $data['buttons'] = $this->renderElements();
 
-    return $data;
-  }
+        return $data;
+    }
 }

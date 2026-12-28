@@ -18,55 +18,55 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(IconPrefix::class)]
 class IconPrefixTest extends TestCase
 {
-  protected function tearDown(): void
-  {
-    IconPrefix::reset();
-  }
+    protected function tearDown(): void
+    {
+        IconPrefix::reset();
+    }
 
-  /**
-   * The default has to stay the legacy pair: legacy framework admins paint that
-   * vocabulary and must not change because another consumer moved on.
-   */
-  public function testDefaultIsTheLegacyGlyphiconsPair(): void
-  {
-    $this->assertSame('glyphicons glyphicons-plus', IconPrefix::for('plus'));
+    /**
+     * The default has to stay the legacy pair: legacy framework admins paint that
+     * vocabulary and must not change because another consumer moved on.
+     */
+    public function testDefaultIsTheLegacyGlyphiconsPair(): void
+    {
+        $this->assertSame('glyphicons glyphicons-plus', IconPrefix::for('plus'));
 
-    $toolbar = new AdminToolbar('toolbar');
-    $toolbar->getToolbarButton('add', null, 'plus');
+        $toolbar = new AdminToolbar('toolbar');
+        $toolbar->getToolbarButton('add', null, 'plus');
 
-    $this->assertStringContainsString('glyphicons glyphicons-plus', json_encode($toolbar->toData()));
-  }
+        $this->assertStringContainsString('glyphicons glyphicons-plus', json_encode($toolbar->toData()));
+    }
 
-  public function testAnAdminCanUseItsOwnVocabulary(): void
-  {
-    IconPrefix::use('icon icon-');
+    public function testAnAdminCanUseItsOwnVocabulary(): void
+    {
+        IconPrefix::use('icon icon-');
 
-    $this->assertSame('icon icon-plus', IconPrefix::for('plus'));
+        $this->assertSame('icon icon-plus', IconPrefix::for('plus'));
 
-    $toolbar = new AdminToolbar('toolbar');
-    $toolbar->getToolbarButton('add', null, 'plus');
-    $data = json_encode($toolbar->toData());
+        $toolbar = new AdminToolbar('toolbar');
+        $toolbar->getToolbarButton('add', null, 'plus');
+        $data = json_encode($toolbar->toData());
 
-    $this->assertStringContainsString('icon icon-plus', $data);
-    $this->assertStringNotContainsString('glyphicons', $data);
-  }
+        $this->assertStringContainsString('icon icon-plus', $data);
+        $this->assertStringNotContainsString('glyphicons', $data);
+    }
 
-  /** Row triggers read the same setting as the toolbar. */
-  public function testTriggersFollowTheSameSetting(): void
-  {
-    IconPrefix::use('icon icon-');
+    /** Row triggers read the same setting as the toolbar. */
+    public function testTriggersFollowTheSameSetting(): void
+    {
+        IconPrefix::use('icon icon-');
 
-    $triggers = new Triggers('triggers');
-    $triggers->getItemTrigger('edit', null, 'edit');
+        $triggers = new Triggers('triggers');
+        $triggers->getItemTrigger('edit', null, 'edit');
 
-    $this->assertStringContainsString('icon icon-edit', json_encode($triggers->toData()));
-  }
+        $this->assertStringContainsString('icon icon-edit', json_encode($triggers->toData()));
+    }
 
-  public function testResetPutsTheDefaultBack(): void
-  {
-    IconPrefix::use('icon icon-');
-    IconPrefix::reset();
+    public function testResetPutsTheDefaultBack(): void
+    {
+        IconPrefix::use('icon icon-');
+        IconPrefix::reset();
 
-    $this->assertSame('glyphicons glyphicons-plus', IconPrefix::for('plus'));
-  }
+        $this->assertSame('glyphicons glyphicons-plus', IconPrefix::for('plus'));
+    }
 }

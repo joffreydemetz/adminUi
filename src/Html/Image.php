@@ -16,6 +16,4 @@ namespace JDZ\AdminUi\Html;
  *
  * @author Joffrey Demetz <joffrey.demetz@gmail.com>
  */
-class Image extends \JDZ\Ui\Html\Image
-{
-}
+class Image extends \JDZ\Ui\Html\Image {}

@@ -22,49 +22,49 @@ use JDZ\AdminUi\IconPrefix;
  */
 class Triggers extends Element
 {
-  use ElementsTrait;
+    use ElementsTrait;
 
-  protected string $renderer = 'children';
+    protected string $renderer = 'children';
 
-  /**
-   * {@inheritDoc}
-   *
-   * Adds `triggers`, the data of every trigger in position order.
-   */
-  public function toData(): array
-  {
-    $data = parent::toData();
+    /**
+     * {@inheritDoc}
+     *
+     * Adds `triggers`, the data of every trigger in position order.
+     */
+    public function toData(): array
+    {
+        $data = parent::toData();
 
-    $data['triggers'] = $this->renderElements();
+        $data['triggers'] = $this->renderElements();
 
-    return $data;
-  }
-
-  /**
-   * Add a trigger, or return the one already under that name: type and icon
-   * are then ignored.
-   *
-   * @param ?string $type      the trigger's kind, added as a CSS class; null or '' takes the name
-   * @param ?string $glyphicon an icon name ('edit', 'bin') painted through IconPrefix; null for none
-   */
-  public function getItemTrigger(string $name, ?string $type = null, ?string $glyphicon = null): Trigger
-  {
-    if ($this->hasElement($name)) {
-      return $this->getElement($name);
+        return $data;
     }
 
-    if (!$type) {
-      $type = $name;
+    /**
+     * Add a trigger, or return the one already under that name: type and icon
+     * are then ignored.
+     *
+     * @param ?string $type      the trigger's kind, added as a CSS class; null or '' takes the name
+     * @param ?string $glyphicon an icon name ('edit', 'bin') painted through IconPrefix; null for none
+     */
+    public function getItemTrigger(string $name, ?string $type = null, ?string $glyphicon = null): Trigger
+    {
+        if ($this->hasElement($name)) {
+            return $this->getElement($name);
+        }
+
+        if (!$type) {
+            $type = $name;
+        }
+
+        $trigger = new Trigger($name);
+        $trigger->setType($type);
+        if ($glyphicon) {
+            $trigger->setIcon(IconPrefix::for($glyphicon));
+        }
+
+        $this->addElement($trigger);
+
+        return $trigger;
     }
-
-    $trigger = new Trigger($name);
-    $trigger->setType($type);
-    if ($glyphicon) {
-      $trigger->setIcon(IconPrefix::for($glyphicon));
-    }
-
-    $this->addElement($trigger);
-
-    return $trigger;
-  }
 }

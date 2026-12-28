@@ -14,91 +14,91 @@ use JDZ\Renderer\ElementsTrait;
 
 /**
  * ItemSection represents a titled section within an Item (read-only detail view).
- * 
+ *
  * @author Joffrey Demetz <joffrey.demetz@gmail.com>
  */
 class ItemSection extends Element
 {
-  use ElementsTrait;
+    use ElementsTrait;
 
-  protected string $renderer = 'item.section';
-  
-  private string $title = '';
+    protected string $renderer = 'item.section';
 
-  /**
-   * @param string $title the heading shown above the fields; '' for none
-   */
-  public function __construct(string $name, string $title = '')
-  {
-    $this->name = $name;
-    $this->title = $title;
-  }
+    private string $title = '';
 
-  /**
-   * The heading shown above the fields.
-   */
-  public function setTitle(string $title): static
-  {
-    $this->title = $title;
-    return $this;
-  }
+    /**
+     * @param string $title the heading shown above the fields; '' for none
+     */
+    public function __construct(string $name, string $title = '')
+    {
+        $this->name = $name;
+        $this->title = $title;
+    }
 
-  /**
-   * The heading, '' when none.
-   */
-  public function getTitle(): string
-  {
-    return $this->title;
-  }
+    /**
+     * The heading shown above the fields.
+     */
+    public function setTitle(string $title): static
+    {
+        $this->title = $title;
+        return $this;
+    }
 
-  /**
-   * The template name, `item.section`.
-   */
-  public function getRenderer(): string
-  {
-    return $this->renderer;
-  }
+    /**
+     * The heading, '' when none.
+     */
+    public function getTitle(): string
+    {
+        return $this->title;
+    }
 
-  /**
-   * {@inheritDoc}
-   *
-   * Adds `title` and `fields`, the data of every field in position order.
-   */
-  public function toData(): array
-  {
-    $data = parent::toData();
+    /**
+     * The template name, `item.section`.
+     */
+    public function getRenderer(): string
+    {
+        return $this->renderer;
+    }
 
-    $data['title'] = $this->title;
-    $data['fields'] = $this->renderElements();
+    /**
+     * {@inheritDoc}
+     *
+     * Adds `title` and `fields`, the data of every field in position order.
+     */
+    public function toData(): array
+    {
+        $data = parent::toData();
 
-    return $data;
-  }
+        $data['title'] = $this->title;
+        $data['fields'] = $this->renderElements();
 
-  /**
-   * Add a field to this section. Throws when a field of that name exists.
-   *
-   * @param string $type one of the ItemField::TYPE_* the views know
-   */
-  public function addField(string $name, string $type, string $label, mixed $value = null): ItemField
-  {
-    $field = new ItemField($name, $type, $label, $value);
-    $this->addElement($field);
-    return $field;
-  }
+        return $data;
+    }
 
-  /**
-   * Get a field by name. Throws when there is none.
-   */
-  public function getField(string $name): ItemField
-  {
-    return $this->getElement($name);
-  }
+    /**
+     * Add a field to this section. Throws when a field of that name exists.
+     *
+     * @param string $type one of the ItemField::TYPE_* the views know
+     */
+    public function addField(string $name, string $type, string $label, mixed $value = null): ItemField
+    {
+        $field = new ItemField($name, $type, $label, $value);
+        $this->addElement($field);
+        return $field;
+    }
 
-  /**
-   * Check if a field exists
-   */
-  public function hasField(string $name): bool
-  {
-    return $this->hasElement($name);
-  }
+    /**
+     * Get a field by name. Throws when there is none.
+     */
+    public function getField(string $name): ItemField
+    {
+        return $this->getElement($name);
+    }
+
+    /**
+     * Check if a field exists
+     */
+    public function hasField(string $name): bool
+    {
+        return $this->hasElement($name);
+    }
 }

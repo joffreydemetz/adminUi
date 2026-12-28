@@ -35,7 +35,7 @@ class FormActionsTest extends TestCase
 
         $save = $buttons['save']->toData();
         $this->assertEquals('/admin/formations/save', $save['attrs']['href']);
-        $this->assertStringContainsString('btn-lg', implode(' ', (array)$save['attrs']['class']));
+        $this->assertStringContainsString('btn-lg', implode(' ', (array) $save['attrs']['class']));
 
         $this->assertEquals('divider', $buttons['divider']->getType());
 

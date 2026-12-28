@@ -20,5 +20,5 @@ namespace JDZ\AdminUi\Controller;
  */
 trait MediasControllerTrait
 {
-  use Traits\MediasControllerTrait;
+    use Traits\MediasControllerTrait;
 }

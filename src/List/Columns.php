@@ -21,55 +21,55 @@ use JDZ\Renderer\ElementsTrait;
  */
 class Columns extends Element
 {
-  use ElementsTrait;
+    use ElementsTrait;
 
-  protected string $renderer = 'columns';
+    protected string $renderer = 'columns';
 
-  /**
-   * The name identifies the set (the component slug in AdminControllerTrait);
-   * it is not part of the data.
-   */
-  public function __construct(string $name)
-  {
-    $this->name = $name;
-  }
-
-  /**
-   * {@inheritDoc}
-   *
-   * Adds `columns`, the data of every column in position order.
-   */
-  public function toData(): array
-  {
-    $data = parent::toData();
-
-    $data['columns'] = $this->renderElements();
-
-    return $data;
-  }
-
-  /**
-   * Add a column, or return the one already under that name: the other
-   * arguments are then ignored.
-   *
-   * @param string $type   the cell type the view switches on, also a CSS class; '' takes the name
-   * @param string $title  the header text
-   * @param bool   $hidden flagged `hidden` in the column's data
-   * @param string $size   a raw CSS width ('60px', '10%'), written as style="width:…"; '' for none
-   */
-  public function createColumn(string $name, string $type = '', string $title = '', bool $hidden = false, string $size = ''): Column
-  {
-    if ($this->hasElement($name)) {
-      return $this->getElement($name);
+    /**
+     * The name identifies the set (the component slug in AdminControllerTrait);
+     * it is not part of the data.
+     */
+    public function __construct(string $name)
+    {
+        $this->name = $name;
     }
 
-    if ('' === $type) {
-      $type = $name;
+    /**
+     * {@inheritDoc}
+     *
+     * Adds `columns`, the data of every column in position order.
+     */
+    public function toData(): array
+    {
+        $data = parent::toData();
+
+        $data['columns'] = $this->renderElements();
+
+        return $data;
     }
 
-    $column = new Column($name, $type, $title, $hidden, $size);
-    $this->addElement($column);
+    /**
+     * Add a column, or return the one already under that name: the other
+     * arguments are then ignored.
+     *
+     * @param string $type   the cell type the view switches on, also a CSS class; '' takes the name
+     * @param string $title  the header text
+     * @param bool   $hidden flagged `hidden` in the column's data
+     * @param string $size   a raw CSS width ('60px', '10%'), written as style="width:…"; '' for none
+     */
+    public function createColumn(string $name, string $type = '', string $title = '', bool $hidden = false, string $size = ''): Column
+    {
+        if ($this->hasElement($name)) {
+            return $this->getElement($name);
+        }
 
-    return $column;
-  }
+        if ('' === $type) {
+            $type = $name;
+        }
+
+        $column = new Column($name, $type, $title, $hidden, $size);
+        $this->addElement($column);
+
+        return $column;
+    }
 }

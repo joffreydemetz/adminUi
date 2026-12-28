@@ -24,50 +24,50 @@ use PHPUnit\Framework\TestCase;
 #[CoversTrait(MediasControllerTrait::class)]
 class DeprecatedTraitAliasesTest extends TestCase
 {
-  public function testTheOldTraitNamesStillResolve(): void
-  {
-    $this->assertTrue(\trait_exists(AdminControllerTrait::class));
-    $this->assertTrue(\trait_exists(MediasControllerTrait::class));
-  }
+    public function testTheOldTraitNamesStillResolve(): void
+    {
+        $this->assertTrue(\trait_exists(AdminControllerTrait::class));
+        $this->assertTrue(\trait_exists(MediasControllerTrait::class));
+    }
 
-  public function testTheOldNameCarriesTheTasksFromTheNewTrait(): void
-  {
-    $class = new \ReflectionClass(LegacyNamedController::class);
+    public function testTheOldNameCarriesTheTasksFromTheNewTrait(): void
+    {
+        $class = new \ReflectionClass(LegacyNamedController::class);
 
-    $this->assertTrue($class->hasMethod('list'));
-    $this->assertTrue($class->hasMethod('changeorder'));
+        $this->assertTrue($class->hasMethod('list'));
+        $this->assertTrue($class->hasMethod('changeorder'));
 
-    // Composed, not copied: the code behind the old name is the moved file.
-    $this->assertStringEndsWith(
-      'src/Controller/Traits/AdminControllerTrait.php',
-      \str_replace('\\', '/', (string) $class->getMethod('adminBaseUrl')->getFileName()),
-    );
-  }
+        // Composed, not copied: the code behind the old name is the moved file.
+        $this->assertStringEndsWith(
+            'src/Controller/Traits/AdminControllerTrait.php',
+            \str_replace('\\', '/', (string) $class->getMethod('adminBaseUrl')->getFileName()),
+        );
+    }
 
-  public function testTheOldNameStillCarriesItsAbstractRequirements(): void
-  {
-    $class = new \ReflectionClass(LegacyNamedController::class);
+    public function testTheOldNameStillCarriesItsAbstractRequirements(): void
+    {
+        $class = new \ReflectionClass(LegacyNamedController::class);
 
-    // service()/buildRow()/buildForm()… stay the consumer's job.
-    $this->assertNotSame([], \array_map(
-      static fn(\ReflectionMethod $m): string => $m->getName(),
-      $class->getMethods(\ReflectionMethod::IS_ABSTRACT),
-    ));
-  }
+        // service()/buildRow()/buildForm()… stay the consumer's job.
+        $this->assertNotSame([], \array_map(
+            static fn(\ReflectionMethod $m): string => $m->getName(),
+            $class->getMethods(\ReflectionMethod::IS_ABSTRACT),
+        ));
+    }
 }
 
 /** A consumer still writing the pre-2.0.0 `use` line. */
 abstract class LegacyNamedController
 {
-  use AdminControllerTrait;
+    use AdminControllerTrait;
 
-  protected function component(): string
-  {
-    return 'things';
-  }
+    protected function component(): string
+    {
+        return 'things';
+    }
 
-  protected function title(): string
-  {
-    return 'Choses';
-  }
+    protected function title(): string
+    {
+        return 'Choses';
+    }
 }

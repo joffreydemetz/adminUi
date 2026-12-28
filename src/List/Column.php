@@ -20,90 +20,90 @@ use JDZ\Renderer\Element;
  */
 class Column extends Element
 {
-  protected string $renderer = 'column';
+    protected string $renderer = 'column';
 
-  private string $type;
-  private string $title;
-  private string $width;
-  private bool $hidden;
+    private string $type;
+    private string $title;
+    private string $width;
+    private bool $hidden;
 
-  /**
-   * @param string $type   the cell type the view switches on, also a CSS class
-   * @param string $title  the header text
-   * @param bool   $hidden flagged `hidden` in the data
-   * @param string $width  a raw CSS width ('60px', '10%'), written as style="width:…"; '' for none
-   */
-  public function __construct(string $name, string $type, string $title, bool $hidden = false, string $width = '')
-  {
-    $this->name = $name;
-    $this->type = $type;
-    $this->title = $title;
-    $this->hidden = $hidden;
-    $this->width = $width;
-  }
-
-  /**
-   * The cell type, added as a CSS class by toData().
-   */
-  public function setType(string $type)
-  {
-    $this->type = $type;
-    return $this;
-  }
-
-  /**
-   * The header text.
-   */
-  public function setTitle(string $title)
-  {
-    $this->title = $title;
-    return $this;
-  }
-
-  /**
-   * Flag the column `hidden` in its data.
-   */
-  public function withHidden(bool $hidden = true)
-  {
-    $this->hidden = $hidden;
-    return $this;
-  }
-
-  /**
-   * {@inheritDoc}
-   *
-   * Adds `name`, `type`, `title` and `hidden`. The type and the name are
-   * added to the CSS classes first, and stay: a type changed after a call
-   * keeps the old class as well.
-   */
-  public function toData(): array
-  {
-    $this->addStyle($this->type);
-    $this->addStyle($this->name);
-
-    $data = parent::toData();
-
-    $data['name'] = $this->name;
-    $data['type'] = $this->type;
-    $data['title'] = $this->title;
-    $data['hidden'] = $this->hidden;
-
-    return $data;
-  }
-
-  /**
-   * {@inheritDoc}
-   *
-   * Adds style="width:…" when a width is set.
-   */
-  public function renderAttrs(): array
-  {
-    $attrs = parent::renderAttrs();
-
-    if ($this->width) {
-      $attrs['style'] = 'width:' . $this->width;
+    /**
+     * @param string $type   the cell type the view switches on, also a CSS class
+     * @param string $title  the header text
+     * @param bool   $hidden flagged `hidden` in the data
+     * @param string $width  a raw CSS width ('60px', '10%'), written as style="width:…"; '' for none
+     */
+    public function __construct(string $name, string $type, string $title, bool $hidden = false, string $width = '')
+    {
+        $this->name = $name;
+        $this->type = $type;
+        $this->title = $title;
+        $this->hidden = $hidden;
+        $this->width = $width;
     }
 
-    return $attrs;
-  }
+    /**
+     * The cell type, added as a CSS class by toData().
+     */
+    public function setType(string $type)
+    {
+        $this->type = $type;
+        return $this;
+    }
+
+    /**
+     * The header text.
+     */
+    public function setTitle(string $title)
+    {
+        $this->title = $title;
+        return $this;
+    }
+
+    /**
+     * Flag the column `hidden` in its data.
+     */
+    public function withHidden(bool $hidden = true)
+    {
+        $this->hidden = $hidden;
+        return $this;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * Adds `name`, `type`, `title` and `hidden`. The type and the name are
+     * added to the CSS classes first, and stay: a type changed after a call
+     * keeps the old class as well.
+     */
+    public function toData(): array
+    {
+        $this->addStyle($this->type);
+        $this->addStyle($this->name);
+
+        $data = parent::toData();
+
+        $data['name'] = $this->name;
+        $data['type'] = $this->type;
+        $data['title'] = $this->title;
+        $data['hidden'] = $this->hidden;
+
+        return $data;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * Adds style="width:…" when a width is set.
+     */
+    public function renderAttrs(): array
+    {
+        $attrs = parent::renderAttrs();
+
+        if ($this->width) {
+            $attrs['style'] = 'width:' . $this->width;
+        }
+
+        return $attrs;
+    }
 }
